@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
+import { ApiService } from '@/lib/api-service';
 import { toast } from 'sonner';
 
 export default function SupportSettingsPage() {
@@ -23,6 +24,25 @@ export default function SupportSettingsPage() {
 
   const fetchSupportSettings = async () => {
     try {
+      // 1. First attempt to load from VPS Backend PostgreSQL
+      try {
+        const res = await ApiService.get('/admin/data/app_config/support');
+        if (res?.success && res.data) {
+          const val = res.data.value || res.data;
+          setFormData({
+            whatsapp: val.whatsapp || '',
+            phone: val.phone || '',
+            email: val.email || '',
+            telegram: val.telegram || '',
+          });
+          setLoading(false);
+          return;
+        }
+      } catch (vpsErr) {
+        console.warn('VPS backend fetch warning, checking Firestore fallback...', vpsErr);
+      }
+
+      // 2. Fallback to Firebase Firestore
       const docRef = doc(db, 'app_config', 'support');
       const docSnap = await getDoc(docRef);
 
@@ -48,17 +68,55 @@ export default function SupportSettingsPage() {
     setSaving(true);
 
     try {
-      const docRef = doc(db, 'app_config', 'support');
       const payload = {
         ...formData,
         updatedBy: adminUser?.email || 'admin@example.com',
         createdBy: adminUser?.email || 'admin@example.com',
       };
-      await setDoc(docRef, payload, { merge: true });
+
+      // 1. Save directly to VPS Backend (persists in PostgreSQL AppConfig & emits socket event to app)
+      await ApiService.put('/admin/data/app_config/support', payload);
+
+      // 2. Sync to Firebase Firestore for backward compatibility
+      try {
+        const docRef = doc(db, 'app_config', 'support');
+        await setDoc(docRef, payload, { merge: true });
+      } catch (fbErr) {
+        console.warn('Firebase sync warning:', fbErr);
+      }
+
       toast.success('Support settings updated successfully');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error saving support settings:', error);
-      toast.error('Failed to save support settings');
+      toast.error(error.message || 'Failed to save support settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleClearOrDelete = async () => {
+    if (!confirm('Are you sure you want to delete and clear all contact options? This will remove them immediately from the student mobile app.')) return;
+    setSaving(true);
+    try {
+      // 1. Delete from VPS Backend
+      await ApiService.delete('/admin/data/app_config/support');
+
+      // 2. Delete from Firebase
+      try {
+        const docRef = doc(db, 'app_config', 'support');
+        await deleteDoc(docRef);
+      } catch (_) {}
+
+      setFormData({
+        whatsapp: '',
+        phone: '',
+        email: '',
+        telegram: '',
+      });
+      toast.success('Support contact options cleared/deleted successfully');
+    } catch (error: any) {
+      console.error('Error deleting support settings:', error);
+      toast.error(error.message || 'Failed to delete support settings');
     } finally {
       setSaving(false);
     }
@@ -158,11 +216,19 @@ export default function SupportSettingsPage() {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-gray-200">
+          <div className="pt-4 border-t border-gray-200 flex items-center justify-between gap-4">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleClearOrDelete}
+              className="py-2 px-4 border border-red-300 rounded-md shadow-sm text-sm font-medium text-red-600 bg-white hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50"
+            >
+              Clear / Delete Options
+            </button>
             <button
               type="submit"
               disabled={saving}
-              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+              className="py-2 px-6 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
             >
               {saving ? 'Saving...' : 'Save Changes'}
             </button>

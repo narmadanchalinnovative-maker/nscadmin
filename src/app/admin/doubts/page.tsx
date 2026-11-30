@@ -11,13 +11,21 @@ interface Doubt {
   id: string;
   userId: string;
   userName: string;
-  batchId: string;
-  subjectName: string;
-  lectureName: string;
+  batchId?: string;
+  courseId?: string;
+  courseName?: string;
+  subjectId?: string;
+  subjectName?: string;
+  chapterId?: string;
+  chapterName?: string;
+  lectureId?: string;
+  lectureName?: string;
   doubtText: string;
   status: string;
   hasUnreadAdmin?: boolean;
   createdAt: any;
+  createdDate?: string;
+  timeStr?: string;
 }
 
 export default function DoubtsPage() {
@@ -33,7 +41,12 @@ export default function DoubtsPage() {
   const fetchDoubts = async () => {
     try {
       const response = await listDocuments<Doubt>('doubts', 1, 100, undefined, 'createdAt', 'desc');
-      setDoubts(response.data);
+      const sorted = (response.data || []).sort((a, b) => {
+        const timeA = new Date(a.createdAt?.toDate ? a.createdAt.toDate() : (a.createdAt || a.createdDate || a.timeStr || 0)).getTime();
+        const timeB = new Date(b.createdAt?.toDate ? b.createdAt.toDate() : (b.createdAt || b.createdDate || b.timeStr || 0)).getTime();
+        return timeB - timeA;
+      });
+      setDoubts(sorted);
     } catch (error) {
       console.error('Error fetching doubts:', error);
       toast.error('Failed to load doubts');
@@ -88,9 +101,9 @@ export default function DoubtsPage() {
           <table className="w-full text-left text-sm text-gray-600">
             <thead className="bg-slate-50 text-slate-600 font-medium">
               <tr>
-                <th className="px-6 py-4">Student Name</th>
-                <th className="px-6 py-4">Subject</th>
-                <th className="px-6 py-4">Lecture</th>
+                <th className="px-6 py-4">Student</th>
+                <th className="px-6 py-4">Course / Subject</th>
+                <th className="px-6 py-4">Chapter / Lecture</th>
                 <th className="px-6 py-4 w-1/3">Doubt</th>
                 <th className="px-6 py-4">Date</th>
                 <th className="px-6 py-4 text-center">Status</th>
@@ -100,19 +113,45 @@ export default function DoubtsPage() {
               {doubts.map((doubt) => (
                 <tr key={doubt.id} className="hover:bg-slate-50 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900 cursor-pointer" onClick={() => setSelectedDoubt(doubt)}>
-                    {doubt.userName || 'Unknown'}
+                    <div className="font-semibold text-slate-900">{doubt.userName || 'Unknown'}</div>
+                    {doubt.batchId && (
+                      <div className="text-[11px] text-slate-400">Batch: {doubt.batchId}</div>
+                    )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-blue-600">
-                    {doubt.subjectName}
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    {doubt.courseName ? (
+                      <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full inline-block mb-1">
+                        {doubt.courseName}
+                      </span>
+                    ) : null}
+                    <div className="text-sm text-blue-600 font-medium">
+                      {doubt.subjectName || (!doubt.courseName ? 'General Doubt' : '—')}
+                    </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-purple-600">
-                    {doubt.lectureName}
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    {doubt.chapterName ? (
+                      <div className="text-xs text-slate-600 font-medium mb-0.5">
+                        📂 {doubt.chapterName}
+                      </div>
+                    ) : null}
+                    {doubt.lectureName ? (
+                      <div className="text-xs text-purple-700 font-medium">
+                        ▶ {doubt.lectureName}
+                      </div>
+                    ) : (
+                      !doubt.chapterName && <span className="text-xs text-slate-400">—</span>
+                    )}
                   </td>
                   <td className="px-6 py-4">
                     <p className="text-gray-700 whitespace-pre-wrap">{doubt.doubtText}</p>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-500 cursor-pointer" onClick={() => setSelectedDoubt(doubt)}>
-                    {doubt.createdAt?.toDate ? new Date(doubt.createdAt.toDate()).toLocaleDateString() : 'N/A'}
+                  <td className="px-6 py-4 whitespace-nowrap text-xs text-gray-500 cursor-pointer" onClick={() => setSelectedDoubt(doubt)}>
+                    {(() => {
+                      const raw = doubt.createdAt?.toDate
+                        ? doubt.createdAt.toDate()
+                        : (doubt.createdAt || doubt.createdDate || doubt.timeStr);
+                      return raw ? new Date(raw).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A';
+                    })()}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-center">
                     <div className="flex items-center justify-center gap-2">

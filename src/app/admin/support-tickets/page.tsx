@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { listDocuments, updateDocument } from '@/lib/firestore-service';
+import { listDocuments, updateDocument, deleteDocument } from '@/lib/firestore-service';
 import { useAuth } from '@/lib/auth-context';
-import { Loader2, Headset, CheckCircle2, Circle, MessageSquare } from 'lucide-react';
+import { Loader2, Headset, CheckCircle2, Circle, MessageSquare, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import AdminTicketChatModal from './AdminTicketChatModal';
 
@@ -56,6 +56,20 @@ export default function SupportTicketsPage() {
       // Revert on error
       setTickets(originalTickets);
       toast.error('Failed to update status');
+    }
+  };
+
+  const handleDeleteTicket = async (ticketId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm('Are you sure you want to permanently delete this support ticket?')) return;
+    try {
+      await deleteDocument('support_tickets', ticketId);
+      setTickets((prev) => prev.filter((t) => t.id !== ticketId));
+      if (selectedTicket?.id === ticketId) setSelectedTicket(null);
+      toast.success('Support ticket deleted successfully');
+    } catch (error) {
+      console.error('Error deleting ticket:', error);
+      toast.error('Failed to delete support ticket');
     }
   };
 
@@ -133,6 +147,13 @@ export default function SupportTicketsPage() {
                       ) : (
                         <><Circle className="w-3.5 h-3.5" /> Open</>
                       )}
+                    </button>
+                    <button
+                      onClick={(e) => handleDeleteTicket(ticket.id, e)}
+                      className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-full transition-colors"
+                      title="Delete Ticket"
+                    >
+                      <Trash2 className="w-4 h-4" />
                     </button>
                     </div>
                   </td>

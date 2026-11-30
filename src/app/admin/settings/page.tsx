@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase';
+import { ApiService } from '@/lib/api-service';
 import { useAuth } from '@/lib/auth-context';
 import { toast } from 'sonner';
-import { Loader2, Save } from 'lucide-react';
+import { Loader2, Save, Trash2 } from 'lucide-react';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 
 export default function SettingsPage() {
@@ -19,6 +20,18 @@ export default function SettingsPage() {
   useEffect(() => {
     const fetchSettings = async () => {
       try {
+        try {
+          const res = await ApiService.get('/admin/data/app_config/branding');
+          if (res?.success && res.data) {
+            const val = res.data.value || res.data;
+            setLogoUrl(val.logoUrl || '');
+            setLoading(false);
+            return;
+          }
+        } catch (vpsErr) {
+          console.warn('VPS branding fetch warning, checking Firestore fallback:', vpsErr);
+        }
+
         const docRef = doc(db, 'app_config', 'branding');
         const snapshot = await getDoc(docRef);
         if (snapshot.exists()) {
@@ -39,18 +52,45 @@ export default function SettingsPage() {
     
     setSaving(true);
     try {
-      const docRef = doc(db, 'app_config', 'branding');
-      await setDoc(docRef, {
+      const payload = {
         logoUrl,
         updatedBy: adminUser.email,
-        createdBy: adminUser.email, // In case it's created for the first time
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
+        createdBy: adminUser.email,
+      };
+      await ApiService.put('/admin/data/app_config/branding', payload);
+
+      try {
+        const docRef = doc(db, 'app_config', 'branding');
+        await setDoc(docRef, {
+          ...payload,
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      } catch (fbErr) {
+        console.warn('Firestore branding sync warning:', fbErr);
+      }
       
       toast.success('Settings saved successfully');
     } catch (error) {
       console.error('Error saving settings:', error);
       toast.error('Failed to save settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetLogo = async () => {
+    if (!confirm('Remove the custom app logo?')) return;
+    setSaving(true);
+    try {
+      await ApiService.delete('/admin/data/app_config/branding');
+      try {
+        await deleteDoc(doc(db, 'app_config', 'branding'));
+      } catch (_) {}
+      setLogoUrl('');
+      toast.success('App logo removed');
+    } catch (error) {
+      console.error('Error removing logo:', error);
+      toast.error('Failed to remove logo');
     } finally {
       setSaving(false);
     }
@@ -112,7 +152,16 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="pt-4 border-t border-gray-100 flex justify-end">
+        <div className="pt-4 border-t border-gray-100 flex justify-between items-center">
+          <button
+            type="button"
+            onClick={handleResetLogo}
+            disabled={saving || !logoUrl}
+            className="flex items-center gap-2 text-red-600 border border-red-200 px-4 py-2 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-40"
+          >
+            <Trash2 className="w-4 h-4" />
+            Remove Logo
+          </button>
           <button
             onClick={handleSave}
             disabled={saving}

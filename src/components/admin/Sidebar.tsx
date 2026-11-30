@@ -59,44 +59,80 @@ interface MenuItem {
   subItems?: { label: string; href: string; icon: any }[];
 }
 
-const menuItems: MenuItem[] = [
-  { label: 'Dashboard', href: '/admin', icon: BarChart3 },
+interface NavSection {
+  title?: string;
+  items: MenuItem[];
+}
 
+const navSections: NavSection[] = [
   {
-    label: 'Premium Test Series',
-    href: '/admin/premium-test-series',
-    icon: Crown,
-    badge: 'PRO',
-    subItems: [
-      { label: 'Purchases & Students', href: '/admin/premium-test-series/purchases', icon: Users },
-      { label: 'Manage & Create Tests', href: '/admin/premium-test-series/tests', icon: CheckSquare },
-      { label: 'Banners & Media', href: '/admin/premium-test-series/banners', icon: ImageIcon },
-      { label: 'Test Results', href: '/admin/premium-test-series/results', icon: Activity },
-      { label: 'Test Leaderboard', href: '/admin/premium-test-series/leaderboard', icon: Target },
-      { label: 'Discount Coupons', href: '/admin/premium-test-series/coupons', icon: Tag },
+    // Overview / Main
+    items: [
+      { label: 'Dashboard', href: '/admin', icon: BarChart3 },
     ],
   },
-
-  { label: 'Batches', href: '/admin/batches', icon: Users },
-  { label: 'Batch Notes', href: '/admin/notes', icon: FileText },
-  { label: 'Courses', href: '/admin/courses', icon: BookOpen },
-  { label: 'Tests', href: '/admin/tests', icon: CheckSquare },
-  { label: 'Test Results', href: '/admin/test-results', icon: Activity },
-  { label: 'Live Classes', href: '/admin/live-classes', icon: Video },
-  { label: 'Exam Goals', href: '/admin/exam-goals', icon: Target },
-  { label: 'Goal Logs', href: '/admin/goal-logs', icon: Activity },
-  { label: 'Student Tracking', href: '/admin/student-tracking', icon: UserCheck },
-  { label: 'Notifications', href: '/admin/notifications', icon: Bell },
-  { label: 'Doubts', href: '/admin/doubts', icon: MessageCircleQuestion },
-  { label: 'Banners', href: '/admin/banners', icon: ImageIcon },
-  { label: 'Home Builder', href: '/admin/home-builder', icon: LayoutTemplate },
-  { label: 'Storage Manager', href: '/admin/storage', icon: Database },
-  { label: 'API List', href: '/admin/apis', icon: Terminal, requiresPin: true },
-  { label: 'Settings', href: '/admin/settings', icon: Settings },
-  { label: 'Support Info', href: '/admin/support', icon: Headset },
-  { label: 'Support Tickets', href: '/admin/support-tickets', icon: Ticket },
-  { label: 'Coupons', href: '/admin/coupons', icon: Tag },
+  {
+    title: 'Academics & Content',
+    items: [
+      { label: 'Courses', href: '/admin/courses', icon: BookOpen },
+      { label: 'Batches', href: '/admin/batches', icon: Users },
+      { label: 'Batch Notes', href: '/admin/notes', icon: FileText },
+      { label: 'Live Classes', href: '/admin/live-classes', icon: Video },
+      { label: 'Doubts', href: '/admin/doubts', icon: MessageCircleQuestion },
+    ],
+  },
+  {
+    title: 'Tests & Assessments',
+    items: [
+      {
+        label: 'Premium Test Series',
+        href: '/admin/premium-test-series',
+        icon: Crown,
+        badge: 'PRO',
+        subItems: [
+          { label: 'Purchases & Students', href: '/admin/premium-test-series/purchases', icon: Users },
+          { label: 'Manage & Create Tests', href: '/admin/premium-test-series/tests', icon: CheckSquare },
+          { label: 'Banners & Media', href: '/admin/premium-test-series/banners', icon: ImageIcon },
+          { label: 'Test Results', href: '/admin/premium-test-series/results', icon: Activity },
+          { label: 'Test Leaderboard', href: '/admin/premium-test-series/leaderboard', icon: Target },
+          { label: 'Discount Coupons', href: '/admin/premium-test-series/coupons', icon: Tag },
+        ],
+      },
+      { label: 'Standard Tests', href: '/admin/tests', icon: CheckSquare },
+      { label: 'Test Results', href: '/admin/test-results', icon: Activity },
+      { label: 'Exam Goals', href: '/admin/exam-goals', icon: Target },
+      { label: 'Goal Logs', href: '/admin/goal-logs', icon: Activity },
+    ],
+  },
+  {
+    title: 'Students & Engagement',
+    items: [
+      { label: 'Student Tracking', href: '/admin/student-tracking', icon: UserCheck },
+      { label: 'Analytics Hub', href: '/admin/analytics', icon: BarChart3 },
+      { label: 'Notifications', href: '/admin/notifications', icon: Bell },
+      { label: 'Support Tickets', href: '/admin/support-tickets', icon: Ticket },
+    ],
+  },
+  {
+    title: 'Portal & Marketing',
+    items: [
+      { label: 'Home Builder', href: '/admin/home-builder', icon: LayoutTemplate },
+      { label: 'Banners', href: '/admin/banners', icon: ImageIcon },
+      { label: 'Coupons', href: '/admin/coupons', icon: Tag },
+    ],
+  },
+  {
+    title: 'System & Security',
+    items: [
+      { label: 'Storage Manager', href: '/admin/storage', icon: Database },
+      { label: 'API Directory', href: '/admin/apis', icon: Terminal, requiresPin: true },
+      { label: 'Support Info', href: '/admin/support', icon: Headset },
+      { label: 'Settings', href: '/admin/settings', icon: Settings },
+    ],
+  },
 ];
+
+const menuItems: MenuItem[] = navSections.flatMap((s) => s.items);
 
 // Curated VPS APIs for search
 const VPS_APIS_CATALOG = [
@@ -130,6 +166,14 @@ export function Sidebar() {
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({
     '/admin/premium-test-series': true,
   });
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+
+  const toggleSection = (title: string) => {
+    setCollapsedSections((prev) => ({
+      ...prev,
+      [title]: !prev[title],
+    }));
+  };
 
   // =========================================================================
   // 1. OMNISEARCH MODAL STATE (PostgreSQL tsvector SQL Query)
@@ -374,23 +418,23 @@ export function Sidebar() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed left-0 top-0 h-screen w-64 bg-slate-900 text-white p-5 transform transition-transform lg:translate-x-0 z-40 overflow-y-auto flex flex-col ${
+        className={`fixed left-0 top-0 h-screen w-64 bg-slate-900 text-white transform transition-transform lg:translate-x-0 z-40 flex flex-col border-r border-slate-800 shadow-2xl ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* =================================================================== */}
-        {/* SIDEBAR HEADER & TOP SEARCH BAR                                     */}
+        {/* SIDEBAR HEADER & TOP SEARCH BAR (Fixed at Top)                     */}
         {/* =================================================================== */}
-        <div className="mb-5">
-          <div className="flex items-center justify-between mb-4">
+        <div className="p-4 pb-3 border-b border-slate-800/80 shrink-0 bg-slate-900/95 backdrop-blur-xs">
+          <div className="flex items-center justify-between mb-3.5">
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+              <h1 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
                 <span>Admin</span>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30">
                   {adminUser?.role || 'Superadmin'}
                 </span>
               </h1>
-              <p className="text-[11px] text-slate-400 mt-0.5">Narmadanchal Portal</p>
+              <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Narmadanchal Portal</p>
             </div>
             <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -402,107 +446,167 @@ export function Sidebar() {
           <div className="relative">
             <button
               onClick={() => setIsSearchModalOpen(true)}
-              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 hover:border-slate-600 text-slate-400 hover:text-slate-200 transition-all text-left shadow-inner group"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 hover:border-slate-600 text-slate-400 hover:text-slate-200 transition-all text-left shadow-inner group cursor-pointer"
               title="Search students, courses, APIs (Ctrl+K)"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <Search className="w-4 h-4 text-slate-400 group-hover:text-blue-400 transition-colors shrink-0" />
+                <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-400 transition-colors shrink-0" />
                 <span className="text-xs truncate font-medium text-slate-400 group-hover:text-slate-300">
                   Search anything...
                 </span>
               </div>
-              <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-400 bg-slate-900 border border-slate-700 rounded shadow-xs">
+              <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-400 bg-slate-950 border border-slate-700/90 rounded shadow-xs">
                 ⌘K
               </kbd>
             </button>
           </div>
         </div>
 
-        {/* Navigation Items */}
-        <nav className="space-y-1.5 flex-1">
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            const hasSub = Boolean(item.subItems && item.subItems.length > 0);
-            const isSubActive = hasSub && item.subItems!.some(s => pathname === s.href || pathname.startsWith(s.href));
-            const isActive = item.href === '/admin' ? pathname === '/admin' : pathname === item.href || isSubActive;
-            const isExpanded = expandedItems[item.href] ?? (isActive || isSubActive);
+        {/* =================================================================== */}
+        {/* STRUCTURED NAVIGATION SECTIONS (Scrollable Content Area)            */}
+        {/* =================================================================== */}
+        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-3.5 [scrollbar-width:thin] [scrollbar-color:rgba(100,116,139,0.3)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-700/40 [&::-webkit-scrollbar-thumb]:rounded-full">
+          {navSections.map((section, sIdx) => {
+            const hasSectionTitle = Boolean(section.title);
+            // Check if any item in this section is currently active
+            const isSectionActive = section.items.some((item) => {
+              if (item.href === '/admin') return pathname === '/admin';
+              if (pathname === item.href) return true;
+              if (item.subItems && item.subItems.some((sub) => pathname === sub.href || pathname.startsWith(sub.href))) return true;
+              return pathname.startsWith(item.href);
+            });
+
+            // Collapse state: active sections always stay visible
+            const isCollapsed = hasSectionTitle && collapsedSections[section.title!] && !isSectionActive;
 
             return (
-              <div key={item.href} className="space-y-1">
-                <div
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg transition-colors group cursor-pointer ${
-                    isActive && !hasSub
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : isActive && hasSub
-                      ? 'bg-slate-800/95 text-white border border-amber-500/40'
-                      : 'text-gray-300 hover:bg-slate-800'
-                  }`}
-                  onClick={(e) => {
-                    if (hasSub) {
-                      e.preventDefault();
-                      setExpandedItems(prev => ({ ...prev, [item.href]: !isExpanded }));
-                      if (!pathname.startsWith(item.href)) {
-                        router.push(item.href);
-                      }
-                    } else {
-                      handleItemClick(e, item);
-                      router.push(item.href);
-                    }
-                  }}
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon className={`w-4.5 h-4.5 ${item.badge === 'PRO' ? 'text-amber-400' : 'text-slate-400 group-hover:text-white'} transition-colors`} />
-                    <span className="font-medium text-xs sm:text-sm">{item.label}</span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    {/* Badge */}
-                    {item.badge && (
-                      <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm">
-                        {item.badge}
+              <div key={section.title || sIdx} className="space-y-1">
+                {hasSectionTitle && (
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(section.title!)}
+                    className="w-full flex items-center justify-between px-2.5 pt-2 pb-1 text-slate-400 hover:text-slate-200 transition-colors group cursor-pointer select-none"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold tracking-wider uppercase text-slate-400 group-hover:text-slate-300">
+                        {section.title}
                       </span>
-                    )}
-
-                    {/* Lock Badge for PIN protected item */}
-                    {item.requiresPin && (
-                      <span
-                        title="Protected by Security PIN 991061"
-                        className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 group-hover:bg-amber-500/25 transition-colors"
-                      >
-                        <Lock className="w-2.5 h-2.5" />
-                        <span>PIN</span>
+                      <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-slate-800/80 text-slate-400 group-hover:bg-slate-700 group-hover:text-slate-300 transition-colors">
+                        {section.items.length}
                       </span>
-                    )}
+                    </div>
+                    <ChevronDown
+                      className={`w-3 h-3 text-slate-500 group-hover:text-slate-300 transition-transform duration-200 ${
+                        isCollapsed ? '-rotate-90' : 'rotate-0'
+                      }`}
+                    />
+                  </button>
+                )}
 
-                    {/* Accordion Chevron */}
-                    {hasSub && (
-                      <span className="text-slate-400 group-hover:text-white transition-transform">
-                        {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                      </span>
-                    )}
-                  </div>
-                </div>
+                {/* Section Items */}
+                {!isCollapsed && (
+                  <div className="space-y-0.5 animate-in fade-in duration-150">
+                    {section.items.map((item) => {
+                      const Icon = item.icon;
+                      const hasSub = Boolean(item.subItems && item.subItems.length > 0);
+                      const isSubActive = hasSub && item.subItems!.some((s) => pathname === s.href || pathname.startsWith(s.href));
+                      const isActive = item.href === '/admin' ? pathname === '/admin' : pathname === item.href || isSubActive;
+                      const isExpanded = expandedItems[item.href] ?? (isActive || isSubActive);
 
-                {/* Sub Items Accordion */}
-                {hasSub && isExpanded && (
-                  <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-amber-500/40 ml-4 animate-in slide-in-from-top-2 duration-150">
-                    {item.subItems!.map((sub) => {
-                      const SubIcon = sub.icon;
-                      const isThisSubActive = pathname === sub.href || (sub.href !== item.href && pathname.startsWith(sub.href));
                       return (
-                        <Link
-                          key={sub.href}
-                          href={sub.href}
-                          onClick={() => setIsOpen(false)}
-                          className={`flex items-center gap-2.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-                            isThisSubActive
-                              ? 'bg-amber-500/20 text-amber-300 font-semibold border border-amber-500/40 shadow-xs'
-                              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                          }`}
-                        >
-                          <SubIcon className={`w-3.5 h-3.5 ${isThisSubActive ? 'text-amber-400' : 'text-slate-500'}`} />
-                          <span className="truncate">{sub.label}</span>
-                        </Link>
+                        <div key={item.href} className="space-y-0.5">
+                          <div
+                            className={`flex items-center justify-between px-2.5 py-2 rounded-lg transition-all group cursor-pointer ${
+                              isActive && !hasSub
+                                ? 'bg-blue-600 text-white shadow-sm font-semibold'
+                                : isActive && hasSub
+                                ? 'bg-slate-800/95 text-white border border-amber-500/40 shadow-xs'
+                                : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                            }`}
+                            onClick={(e) => {
+                              if (hasSub) {
+                                e.preventDefault();
+                                setExpandedItems((prev) => ({ ...prev, [item.href]: !isExpanded }));
+                                if (!pathname.startsWith(item.href)) {
+                                  router.push(item.href);
+                                }
+                              } else {
+                                handleItemClick(e, item);
+                                router.push(item.href);
+                              }
+                            }}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <Icon
+                                className={`w-4 h-4 shrink-0 transition-colors ${
+                                  item.badge === 'PRO'
+                                    ? 'text-amber-400'
+                                    : isActive
+                                    ? 'text-white'
+                                    : 'text-slate-400 group-hover:text-slate-200'
+                                }`}
+                              />
+                              <span className="font-medium text-xs sm:text-[13px] truncate">{item.label}</span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {/* Badge */}
+                              {item.badge && (
+                                <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-xs">
+                                  {item.badge}
+                                </span>
+                              )}
+
+                              {/* Lock Badge for PIN protected item */}
+                              {item.requiresPin && (
+                                <span
+                                  title="Protected by Security PIN 991061"
+                                  className="flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 group-hover:bg-amber-500/25 transition-colors"
+                                >
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>PIN</span>
+                                </span>
+                              )}
+
+                              {/* Accordion Chevron */}
+                              {hasSub && (
+                                <span className="text-slate-400 group-hover:text-white transition-transform">
+                                  {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Sub Items Accordion */}
+                          {hasSub && isExpanded && (
+                            <div className="pl-2.5 pr-1 py-1 space-y-0.5 border-l-2 border-amber-500/40 ml-4 animate-in slide-in-from-top-1 duration-150">
+                              {item.subItems!.map((sub) => {
+                                const SubIcon = sub.icon;
+                                const isThisSubActive =
+                                  pathname === sub.href || (sub.href !== item.href && pathname.startsWith(sub.href));
+                                return (
+                                  <Link
+                                    key={sub.href}
+                                    href={sub.href}
+                                    onClick={() => setIsOpen(false)}
+                                    className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all ${
+                                      isThisSubActive
+                                        ? 'bg-amber-500/20 text-amber-300 font-semibold border border-amber-500/40 shadow-xs'
+                                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                                    }`}
+                                  >
+                                    <SubIcon
+                                      className={`w-3.5 h-3.5 shrink-0 ${
+                                        isThisSubActive ? 'text-amber-400' : 'text-slate-500'
+                                      }`}
+                                    />
+                                    <span className="truncate">{sub.label}</span>
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -512,14 +616,21 @@ export function Sidebar() {
           })}
         </nav>
 
-        {/* Logout */}
-        <button
-          onClick={handleLogout}
-          className="w-full mt-6 flex items-center gap-3 px-3.5 py-2.5 text-gray-300 hover:bg-slate-800 rounded-lg transition-colors text-xs sm:text-sm"
-        >
-          <LogOut className="w-4.5 h-4.5 text-slate-400" />
-          <span>Logout</span>
-        </button>
+        {/* =================================================================== */}
+        {/* SIDEBAR FOOTER (Pinned at Bottom)                                   */}
+        {/* =================================================================== */}
+        <div className="p-3 border-t border-slate-800/90 bg-slate-900/95 shrink-0">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center justify-between px-3 py-2 text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition-colors text-xs font-medium group cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-400 transition-colors" />
+              <span>Log out</span>
+            </div>
+            <span className="text-[10px] text-slate-400 group-hover:text-rose-400">Exit</span>
+          </button>
+        </div>
       </aside>
 
       {/* ========================================================================= */}
@@ -647,6 +758,7 @@ export function Sidebar() {
                         { label: 'API Directory', href: '/admin/apis', icon: Terminal },
                         { label: 'Courses Manager', href: '/admin/courses', icon: BookOpen },
                         { label: 'Live Classes', href: '/admin/live-classes', icon: Video },
+  { label: 'Analytics Hub', href: '/admin/analytics', icon: BarChart3 },
                       ].map((s) => {
                         const Icon = s.icon;
                         return (

@@ -185,6 +185,10 @@ export const createLiveClassFormSchema = z.object({
   instructor: z.string().optional().or(z.literal('')),
   courseId: z.string().optional().or(z.literal('')),
   batchId: z.string().optional().or(z.literal('')),
+  meetingUrl: z.string().optional().or(z.literal('')),
+  zoomMeetingId: z.string().optional().or(z.literal('')),
+  zoomPassword: z.string().optional().or(z.literal('')),
+  streamUrl: z.string().optional().or(z.literal('')),
   status: statusSchema.default('active'),
 });
 

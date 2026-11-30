@@ -212,21 +212,93 @@ export async function sendDoubtMessage(
   mediaType?: 'image' | 'video',
   senderName: string = 'Admin'
 ): Promise<void> {
+  const finalMediaType = mediaType || (mediaUrl?.match(/\.(mp4|mov|avi|webm)$/i) ? 'video' : (mediaUrl ? 'image' : undefined));
+
+  // 1. Post to VPS Backend API
   try {
     await ApiService.post(`/admin/data/doubts/${doubtId}/messages`, {
-      text,
-      mediaUrl,
-      mediaType,
+      text: text || '',
+      mediaUrl: mediaUrl || null,
+      imageUrl: finalMediaType === 'image' ? (mediaUrl || null) : null,
+      mediaType: finalMediaType || null,
       senderName,
+      isAdmin: true,
       createdAt: new Date().toISOString(),
     });
   } catch (e) {
-    console.warn('sendDoubtMessage fallback warning:', e);
+    console.warn('sendDoubtMessage API fallback warning:', e);
+  }
+
+  // 2. Also sync to Firestore so mobile app catches it with zero latency
+  try {
+    const { db } = await import('@/lib/firebase');
+    const { collection, addDoc, updateDoc, doc, Timestamp } = await import('firebase/firestore');
+    if (db && typeof addDoc === 'function') {
+      const messagesRef = collection(db, 'doubts', doubtId, 'messages');
+      await addDoc(messagesRef, {
+        text: text || '',
+        mediaUrl: mediaUrl || null,
+        mediaType: finalMediaType || null,
+        senderId: 'admin',
+        senderName,
+        createdAt: Timestamp.now(),
+      });
+      await updateDoc(doc(db, 'doubts', doubtId), {
+        hasUnreadUser: true,
+        hasUnreadAdmin: false,
+        updatedAt: Timestamp.now(),
+      });
+    }
+  } catch (fsErr) {
+    console.warn('Firestore sync note in sendDoubtMessage:', fsErr);
   }
 }
 
 export async function uploadChatMedia(doubtId: string, file: File): Promise<string> {
-  return '';
+  const formData = new FormData();
+  formData.append('file', file);
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || '/external-api';
+  const response = await fetch(`${apiUrl}/video/upload-file`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  const data = await response.json();
+  if (response.ok && data.success) {
+    const url = data.fileUrl || data.url || data.imageUrl || data.secure_url;
+    return url;
+  }
+  throw new Error(data.error || 'Failed to upload chat media');
+}
+
+export async function updateDoubtPresence(
+  doubtId: string,
+  role: 'admin' | 'student',
+  isLive: boolean
+): Promise<void> {
+  // 1. Sync to VPS backend API
+  try {
+    await ApiService.post(`/app-data/doubts/${doubtId}/presence`, {
+      role,
+      isLive,
+    });
+  } catch (apiErr) {
+    console.warn('updateDoubtPresence API warning:', apiErr);
+  }
+
+  // 2. Sync to Firestore (with merge: true so non-existent docs never fail)
+  try {
+    const { db } = await import('@/lib/firebase');
+    const { doc, setDoc, Timestamp } = await import('firebase/firestore');
+    if (db && typeof setDoc === 'function') {
+      const payload: any = role === 'admin'
+        ? { adminInChat: isLive, adminLastSeen: Timestamp.now() }
+        : { studentInChat: isLive, studentLastSeen: Timestamp.now() };
+      await setDoc(doc(db, 'doubts', doubtId), payload, { merge: true });
+    }
+  } catch (err) {
+    console.warn('updateDoubtPresence Firestore warning:', err);
+  }
 }
 
 export async function sendSupportTicketMessage(

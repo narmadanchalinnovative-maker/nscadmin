@@ -7,25 +7,12 @@ import { liveClassService } from '@/lib/services/liveClasses';
 import { courseService } from '@/lib/services/courses';
 import { batchService } from '@/lib/services/batches';
 import { Course, Batch } from '@/types';
-import { createLiveClassFormSchema } from '@/schemas';
-import { EntityForm } from '@/components/admin/EntityForm';
+import { LiveClassCustomizerForm } from '@/components/admin/LiveClassCustomizerForm';
 import { toast } from 'sonner';
-function extractZoomDetails(url: string) {
-  if (!url || typeof url !== 'string') return { zoomMeetingId: '', zoomPassword: '' };
-  let meetingIdMatch = url.match(/(?:\/j\/|\/w\/|\/wc\/|\/meeting\/register\/|\/join\?confno=)(\d+)/i);
-  let meetingId = meetingIdMatch ? meetingIdMatch[1] : '';
-  let pwdMatch = url.match(/[?&]pwd=([^&#]+)/i);
-  let password = pwdMatch ? pwdMatch[1] : '';
-  if (!meetingId && /^\d+$/.test(url.trim())) {
-    meetingId = url.trim();
-  }
-  return { zoomMeetingId: meetingId, zoomPassword: password };
-}
 
 export default function CreateLiveClassPage() {
   const router = useRouter();
   const { adminUser } = useAuth();
-  const [loading, setLoading] = useState(false);
   const [courses, setCourses] = useState<Course[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
 
@@ -33,10 +20,10 @@ export default function CreateLiveClassPage() {
     async function fetchData() {
       try {
         const [coursesRes, batchesRes] = await Promise.allSettled([
-          courseService.list(1, 100),
-          batchService.list(1, 100),
+          courseService.list(1, 150),
+          batchService.list(1, 150),
         ]);
-        
+
         if (coursesRes.status === 'fulfilled') {
           setCourses(coursesRes.value.data || []);
         } else {
@@ -64,70 +51,23 @@ export default function CreateLiveClassPage() {
     }
 
     try {
-      setLoading(true);
-
-      await liveClassService.create(
-        {
-          title: formData.title,
-          description: formData.description,
-          startTime: formData.startTime ? new Date(formData.startTime) : undefined,
-          duration: formData.duration ? parseInt(formData.duration, 10) : undefined,
-          instructor: formData.instructor || undefined,
-          courseId: formData.courseId || undefined,
-          batchId: formData.batchId || undefined,
-          status: formData.status,
-        },
-        adminUser.uid
-      );
-      toast.success('Live class created successfully');
+      await liveClassService.create(formData, adminUser.uid);
+      toast.success('Live class and theme created successfully!');
       router.push('/admin/live-classes');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating live class:', error);
-      toast.error('Failed to create live class');
-    } finally {
-      setLoading(false);
+      toast.error(error.message || 'Failed to create live class');
+      throw error;
     }
   };
 
   return (
-    <div>
-      <EntityForm
-        schema={createLiveClassFormSchema}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <LiveClassCustomizerForm
+        courses={courses}
+        batches={batches}
         onSubmit={handleSubmit}
-        onCancel={() => router.back()}
-        title="Create New Live Class"
-        loading={loading}
-        fields={[
-          { name: 'title', label: 'Title', type: 'text', required: true },
-          { name: 'description', label: 'Description', type: 'textarea', required: true },
-          { name: 'startTime', label: 'Start Time', type: 'datetime-local', required: false },
-          { name: 'duration', label: 'Duration (minutes)', type: 'number', required: false },
-          { name: 'instructor', label: 'Instructor', type: 'text', required: false },
-          { 
-            name: 'courseId', 
-            label: 'Course', 
-            type: 'select', 
-            required: false,
-            options: courses?.map(c => ({ label: c.title || 'Untitled', value: c.id! })) || []
-          },
-          { 
-            name: 'batchId', 
-            label: 'Batch', 
-            type: 'select', 
-            required: false,
-            options: batches?.map(b => ({ label: b.title || 'Untitled', value: b.id! })) || []
-          },
-          {
-            name: 'status',
-            label: 'Status',
-            type: 'select',
-            required: true,
-            options: [
-              { label: 'Active', value: 'active' },
-              { label: 'Inactive', value: 'inactive' },
-            ],
-          },
-        ]}
+        isEdit={false}
       />
     </div>
   );

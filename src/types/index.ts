@@ -6,6 +6,7 @@ export interface AdminUser {
   role: UserRole;
   active: boolean;
   permissions: string[];
+  displayName?: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -32,13 +33,25 @@ export interface LiveClass extends Omit<BaseEntity, 'status'> {
   duration?: number; // in minutes
   meetingUrl?: string;
   instructor?: string;
+  subject?: string;
+  teacherRole?: string;
   courseId?: string;
   batchId?: string;
   sessionType?: string;
   zoomMeetingId?: string;
   zoomPassword?: string;
+  streamUrl?: string;
   isLive?: boolean;
   recordingUrl?: string;
+  thumbnailUrl?: string;
+  themeColor?: string;
+  gradientStart?: string;
+  gradientEnd?: string;
+  waitingHeadline?: string;
+  waitingSubtitle?: string;
+  waitingMediaUrl?: string;
+  waitingSvgPreset?: string;
+  bannerNotice?: string;
 }
 
 export interface Batch extends BaseEntity {

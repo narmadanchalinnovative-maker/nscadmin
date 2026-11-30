@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import { Save, Send, Loader2, AlertCircle, CheckCircle2, Smartphone, AppWindow, Bell, Info, RotateCcw } from 'lucide-react';
 import { db } from '@/lib/firebase';
-import { doc, getDoc, setDoc, collection, addDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { ApiService } from '@/lib/api-service';
 import { ImageUpload } from '@/components/admin/ImageUpload';
 import { normalizeMediaUrl } from '@/lib/media';
 
@@ -46,6 +47,18 @@ export default function NotificationStudioPage() {
   useEffect(() => {
     async function loadTheme() {
       try {
+        try {
+          const res = await ApiService.get('/admin/data/app_config/notification_theme');
+          if (res?.success && res.data) {
+            const val = res.data.value || res.data;
+            setTheme(prev => ({ ...prev, ...val }));
+            setFetching(false);
+            return;
+          }
+        } catch (vpsErr) {
+          console.warn("VPS notification theme fetch warning, falling back to Firestore:", vpsErr);
+        }
+
         const docRef = doc(db, 'app_config', 'notification_theme');
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
@@ -76,9 +89,15 @@ export default function NotificationStudioPage() {
     setThemeStatus({ type: null, msg: '' });
 
     try {
-      const docRef = doc(db, 'app_config', 'notification_theme');
-      await setDoc(docRef, { ...theme, updatedBy: 'admin', createdBy: 'admin' }, { merge: true });
-      setThemeStatus({ type: 'success', msg: 'Theme updated successfully! Changes saved.' });
+      const payload = { ...theme, updatedBy: 'admin', createdBy: 'admin' };
+      await ApiService.put('/admin/data/app_config/notification_theme', payload);
+
+      try {
+        const docRef = doc(db, 'app_config', 'notification_theme');
+        await setDoc(docRef, payload, { merge: true });
+      } catch (_) {}
+
+      setThemeStatus({ type: 'success', msg: 'Theme updated successfully! Changes synced to app.' });
     } catch (error: any) {
       setThemeStatus({ type: 'error', msg: error.message || 'Failed to save theme.' });
     } finally {
@@ -98,25 +117,25 @@ export default function NotificationStudioPage() {
     setSendStatus({ type: null, msg: '' });
 
     try {
-      await addDoc(collection(db, 'notifications'), {
+      await ApiService.post('/admin/notifications/send', {
         title,
         message,
         imageUrl: imageUrl || '',
         targetScreen: targetScreen || '',
-        icon: 'notifications_none_rounded',
-        iconColor: parseInt(theme.appBarIconColor.replace('#', '0xFF'), 16),
-        backgroundColor: parseInt(theme.cardColor.replace('#', '0xFF'), 16),
-        sendPush: sendPush,
-        sendInApp: sendInApp,
-        pushIconColor: theme.pushIconColor, 
-        pushBackgroundColor: theme.pushBackgroundColor,
-        pushBackgroundImageUrl: theme.pushBackgroundImageUrl,
-        pushTextColorPrimary: theme.pushTextColorPrimary,
-        pushTextColorSecondary: theme.pushTextColorSecondary,
-        createdAt: Timestamp.now(),
+        sendPush: Boolean(sendPush),
+        sendInApp: Boolean(sendInApp),
+        topic: 'all_users',
+        targetType: 'all',
+        metadata: {
+          pushIconColor: theme.pushIconColor,
+          pushBackgroundColor: theme.pushBackgroundColor,
+          pushBackgroundImageUrl: theme.pushBackgroundImageUrl,
+          pushTextColorPrimary: theme.pushTextColorPrimary,
+          pushTextColorSecondary: theme.pushTextColorSecondary,
+        },
       });
 
-      setSendStatus({ type: 'success', msg: 'Notification scheduled successfully!' });
+      setSendStatus({ type: 'success', msg: 'Notification published & sent via VPS backend!' });
       setTitle('');
       setMessage('');
       setImageUrl('');

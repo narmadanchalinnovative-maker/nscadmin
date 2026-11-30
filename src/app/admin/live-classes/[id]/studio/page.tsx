@@ -2,16 +2,19 @@
 
 import { useEffect, useRef, useState, use } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import Link from 'next/link';
 import { 
   Camera, CameraOff, Mic, MicOff, 
   MonitorUp, Settings, StopCircle, 
-  Play, Users, MessageSquare, Send,
-  Activity, Wifi, ArrowUpRight
+  Play, Users,
+  Activity, ArrowUpRight, BarChart3
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { liveClassService } from '@/lib/services/liveClasses';
+import { ApiService } from '@/lib/api-service';
 import { LiveClass } from '@/types';
 import { useAuth } from '@/lib/auth-context';
+import LiveClassChatPanel from '@/components/admin/LiveClassChatPanel';
 
 export default function LiveStudioPage() {
   const router = useRouter();
@@ -26,8 +29,7 @@ export default function LiveStudioPage() {
   const [isCameraOn, setIsCameraOn] = useState(true);
   const [isMicOn, setIsMicOn] = useState(true);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [messages, setMessages] = useState<{name: string, text: string, time: string}[]>([]);
-  const [chatInput, setChatInput] = useState('');
+  const [viewerCount, setViewerCount] = useState(0);
   
   const [networkStats, setNetworkStats] = useState({
     bitrate: '0.00',
@@ -142,6 +144,24 @@ export default function LiveStudioPage() {
       videoRef.current.srcObject = stream;
     }
   }, [stream, session?.id]);
+
+  // Periodic background telemetry sync to database while streaming
+  useEffect(() => {
+    if (!isStreaming || !id) return;
+    const telemetryInterval = setInterval(() => {
+      ApiService.post(`/admin/live-classes/${id}/telemetry`, {
+        bitrateKbps: parseFloat(networkStats.bitrate) || 148,
+        fps: networkStats.fps || 12,
+        resolution: networkStats.resolution || '640x480',
+        bytesSent: (networkStats as any).bytesSent || 0,
+        packetsSent: (networkStats as any).packetsSent || 0,
+        viewerCount: viewerCount || 1,
+        healthStatus: networkStats.status || 'Good',
+      }).catch(() => {});
+    }, 10000);
+
+    return () => clearInterval(telemetryInterval);
+  }, [isStreaming, id, networkStats, viewerCount]);
   // Toggle Media
   const toggleCamera = () => {
     if (stream) {
@@ -236,7 +256,9 @@ export default function LiveStudioPage() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to publish stream to Media Server');
+        const errDetail = await response.text();
+        console.error('Media Server WHIP error:', response.status, errDetail);
+        throw new Error(`Media Server Error (${response.status}): ${errDetail || 'Failed to publish stream'}`);
       }
 
       const answerSdp = await response.text();
@@ -250,17 +272,10 @@ export default function LiveStudioPage() {
         sdp: answerSdp
       }));
 
-      // 5. Update Firebase state
+      // 5. Update backend live class state
       await liveClassService.start(id, adminUser.uid, 'in-house-stream');
       
       toast.success('We are LIVE on KVM Origin! 🔴');
-      
-      // Send welcome message
-      setMessages([{
-        name: 'System',
-        text: 'Live Stream Started via WebRTC.',
-        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
-      }]);
     } catch (e) {
       console.error('Stream start error:', e);
       setIsStreaming(false);
@@ -290,17 +305,6 @@ export default function LiveStudioPage() {
     }
   };
 
-  const sendChatMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
-    setMessages([...messages, {
-      name: 'Host (You)',
-      text: chatInput,
-      time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
-    }]);
-    setChatInput('');
-  };
-
   if (!session) {
     return <div className="flex h-screen items-center justify-center">Loading Studio...</div>;
   }
@@ -316,9 +320,17 @@ export default function LiveStudioPage() {
             <p className="text-sm text-gray-500">Live Studio Environment</p>
           </div>
           <div className="flex items-center gap-3">
+            <Link
+              href={`/admin/live-classes/${id}/analytics`}
+              className="flex items-center gap-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1.5 rounded-lg border border-blue-200 text-xs font-bold transition shadow-sm"
+              title="View Deep Analytics & Student Attendance"
+            >
+              <BarChart3 size={15} />
+              <span>Advanced Analytics</span>
+            </Link>
             <div className="flex items-center gap-1 text-gray-600 bg-gray-100 px-3 py-1.5 rounded-lg">
               <Users size={16} />
-              <span className="text-sm font-medium">0 Viewers</span>
+              <span className="text-sm font-medium">{viewerCount} {viewerCount === 1 ? 'Viewer' : 'Viewers'}</span>
             </div>
             {isStreaming ? (
               <div className="flex items-center gap-2 bg-red-50 text-red-600 px-4 py-1.5 rounded-lg border border-red-200 font-bold animate-pulse">
@@ -452,48 +464,12 @@ export default function LiveStudioPage() {
         </div>
 
         {/* Live Chat */}
-        <div className="flex-1 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col overflow-hidden">
-          <div className="p-4 border-b border-gray-100 flex items-center gap-2">
-            <MessageSquare size={18} className="text-gray-500" />
-            <h2 className="font-semibold text-gray-800">Live Chat</h2>
-          </div>
-        
-        <div className="flex-1 p-4 overflow-y-auto flex flex-col gap-3">
-          {messages.length === 0 ? (
-            <div className="text-center text-gray-400 text-sm mt-10">
-              No messages yet.<br/>Say hello to your students!
-            </div>
-          ) : (
-            messages.map((msg, idx) => (
-              <div key={idx} className="flex flex-col">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-xs font-bold text-gray-700">{msg.name}</span>
-                  <span className="text-[10px] text-gray-400">{msg.time}</span>
-                </div>
-                <p className="text-sm text-gray-800 bg-gray-50 p-2 rounded-lg mt-1 border border-gray-100">
-                  {msg.text}
-                </p>
-              </div>
-            ))
-          )}
-        </div>
-
-        <form onSubmit={sendChatMessage} className="p-3 border-t border-gray-100 flex gap-2">
-          <input 
-            type="text" 
-            placeholder="Type a message..." 
-            value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-            className="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
-          />
-          <button 
-            type="submit"
-            className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            <Send size={16} />
-          </button>
-        </form>
-      </div>
+        <LiveClassChatPanel
+          liveClassId={id}
+          instructorName={session.instructor}
+          onViewerCountChange={setViewerCount}
+          className="flex-1 min-h-0"
+        />
       </div>
     </div>
   );

@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { collection, doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { ApiService } from '@/lib/api-service';
 import { toast } from 'sonner';
 import { GripVertical, Plus, Trash2, Image as ImageIcon, Save, Smartphone } from 'lucide-react';
 import { ImageUpload } from '@/components/admin/ImageUpload';
@@ -40,6 +41,32 @@ export default function HomeBuilderPage() {
 
   async function fetchLayout() {
     try {
+      // Load banners & subjects for preview from VPS Backend
+      Promise.allSettled([
+        ApiService.get('/admin/data/banners'),
+        ApiService.get('/admin/data/subjects'),
+      ]).then(([bannersRes, subjectsRes]) => {
+        if (bannersRes.status === 'fulfilled' && Array.isArray(bannersRes.value?.data)) {
+          setLiveBanners(bannersRes.value.data);
+        }
+        if (subjectsRes.status === 'fulfilled' && Array.isArray(subjectsRes.value?.data)) {
+          setLiveSubjects(subjectsRes.value.data);
+        }
+      });
+
+      // First load home_layout from VPS Backend
+      try {
+        const res = await ApiService.get('/admin/data/app_config/home_layout');
+        if (res?.success && res.data) {
+          const val = res.data.value || res.data;
+          setLayout({ blocks: [], ...val });
+          setLoading(false);
+          return;
+        }
+      } catch (vpsErr) {
+        console.warn('VPS home_layout fetch warning, checking Firestore fallback:', vpsErr);
+      }
+
       const docRef = doc(db, 'app_config', 'home_layout');
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
@@ -65,7 +92,12 @@ export default function HomeBuilderPage() {
   const saveLayout = async () => {
     setSaving(true);
     try {
-      await setDoc(doc(db, 'app_config', 'home_layout'), layout);
+      await ApiService.put('/admin/data/app_config/home_layout', layout);
+      try {
+        await setDoc(doc(db, 'app_config', 'home_layout'), layout);
+      } catch (fbErr) {
+        console.warn('Firestore home_layout sync warning:', fbErr);
+      }
       toast.success('Layout saved successfully! The app will update instantly.');
     } catch (error) {
       console.error(error);
