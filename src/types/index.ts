@@ -1,12 +1,26 @@
-export type UserRole = 'super_admin' | 'admin' | 'editor';
+export type UserRole = 'super_admin' | 'admin' | 'faculty' | 'editor';
 
 export interface AdminUser {
   uid: string;
+  id?: string;
   email: string;
   role: UserRole;
   active: boolean;
   permissions: string[];
   displayName?: string;
+  name?: string;
+  slug?: string;
+  phone?: string;
+  address?: string;
+  qualification?: string;
+  subjects?: string[];
+  designation?: string;
+  experience?: string;
+  bio?: string;
+  photoUrl?: string;
+  joiningDate?: string | Date;
+  dataScope?: 'all' | 'own';
+  lastLoginAt?: string | Date;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -89,7 +103,9 @@ export interface Lecture extends BaseEntity {
 }
 
 export interface Test extends BaseEntity {
-  batchId: string;
+  batchId?: string | null;
+  courseId?: string | null;
+  courseTitle?: string | null;
   questions?: Question[];
 }
 
@@ -170,6 +186,8 @@ export interface PremiumTest extends BaseEntity {
   discount?: string;
   examGoalId?: string;
   examGoal?: string;
+  categoryId?: string;
+  category?: string;
   duration?: number;
   totalMarks?: number;
   totalQuestions?: number;
@@ -179,7 +197,19 @@ export interface PremiumTest extends BaseEntity {
   demoTestId?: string;
   features?: string[];
   batchId?: string;
+  courseId?: string;
+  courseTitle?: string;
   questions?: Question[];
+}
+
+export interface TestCategory {
+  id?: string;
+  name: string;
+  description?: string | null;
+  order?: number;
+  status?: 'active' | 'inactive';
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface PremiumPurchase {

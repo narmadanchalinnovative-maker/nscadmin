@@ -1,24 +1,31 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { premiumTestService } from '@/lib/services/premiumTests';
 import { examGoalService } from '@/lib/services/examGoals';
-import { batchService } from '@/lib/services/batches';
-import { ExamGoal, Batch } from '@/types';
-import { Crown, ArrowLeft, Zap, Save, HelpCircle } from 'lucide-react';
+import { courseService } from '@/lib/services/courses';
+import { testCategoryService } from '@/lib/services/testCategories';
+import { ExamGoal, Course, TestCategory } from '@/types';
+import { Crown, ArrowLeft, Zap, Save, HelpCircle, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function CreatePremiumTestDedicatedPage() {
   const router = useRouter();
   const [examGoals, setExamGoals] = useState<ExamGoal[]>([]);
-  const [batches, setBatches] = useState<Batch[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [categories, setCategories] = useState<TestCategory[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    examGoal: 'SCHOOL EDUCATION',
+    examGoal: '',
+    category: 'Full Length Mocks',
+    categoryId: '',
+    courseId: '',
+    courseTitle: '',
     batchId: '',
     price: '299',
     originalPrice: '999',
@@ -35,13 +42,17 @@ export default function CreatePremiumTestDedicatedPage() {
   useEffect(() => {
     Promise.all([
       examGoalService.list(1, 50).catch(() => ({ data: [] })),
-      batchService.list(1, 100).catch(() => ({ data: [] })),
-    ]).then(([gRes, bRes]) => {
+      courseService.list(1, 100).catch(() => ({ data: [] })),
+      testCategoryService.list().catch(() => []),
+    ]).then(([gRes, cRes, catRes]) => {
       setExamGoals(gRes.data || []);
-      setBatches(bRes.data || []);
-      if (bRes.data?.length) {
-        setFormData((prev) => ({ ...prev, batchId: bRes.data[0].id }));
-      }
+      setCourses(cRes.data || []);
+      setCategories(catRes || []);
+      setFormData((prev) => ({
+        ...prev,
+        category: catRes?.[0]?.name || prev.category,
+        categoryId: catRes?.[0]?.id || prev.categoryId,
+      }));
     });
   }, []);
 
@@ -49,6 +60,11 @@ export default function CreatePremiumTestDedicatedPage() {
     e.preventDefault();
     if (!formData.title || !formData.description) {
       toast.error('Title and description are required!');
+      return;
+    }
+
+    if (!formData.examGoal && !formData.courseId) {
+      toast.error('Please select either an Exam Goal or a Linked Course (or both)!');
       return;
     }
 
@@ -65,6 +81,10 @@ export default function CreatePremiumTestDedicatedPage() {
         title: formData.title,
         description: formData.description,
         examGoal: formData.examGoal,
+        category: formData.category,
+        categoryId: formData.categoryId || undefined,
+        courseId: formData.courseId || undefined,
+        courseTitle: courses.find((c) => c.id === formData.courseId)?.title || undefined,
         batchId: formData.batchId || undefined,
         price: p,
         originalPrice: op,
@@ -137,22 +157,62 @@ export default function CreatePremiumTestDedicatedPage() {
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1">
-              Exam Goal <span className="text-red-500">*</span>
+              Exam Goal <span className="text-xs text-amber-600 font-normal">(Goal or Course required)</span>
             </label>
             <select
               value={formData.examGoal}
               onChange={(e) => setFormData({ ...formData, examGoal: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium bg-white"
             >
-              <option value="SCHOOL EDUCATION">SCHOOL EDUCATION</option>
-              <option value="COMPETETIVE EXAMS">COMPETETIVE EXAMS</option>
-              <option value="TECHNICAL TRAININGS">TECHNICAL TRAININGS</option>
-              {examGoals.map((g) => (
-                <option key={g.id} value={g.label}>
-                  {g.label}
+              <option value="">No Exam Goal (Course Only)</option>
+              {Array.from(
+                new Set([
+                  'SCHOOL EDUCATION',
+                  'COMPETETIVE EXAMS',
+                  'TECHNICAL TRAININGS',
+                  ...examGoals.map((g) => g.label.trim()),
+                ])
+              )
+                .filter(Boolean)
+                .map((goal) => (
+                  <option key={goal} value={goal}>
+                    {goal}
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm font-semibold text-gray-700">
+                Test Category <span className="text-red-500">*</span>
+              </label>
+              <Link
+                href="/admin/premium-test-series/categories"
+                className="text-xs text-amber-600 font-bold hover:underline"
+                target="_blank"
+              >
+                + Manage
+              </Link>
+            </div>
+            <select
+              value={formData.category}
+              onChange={(e) => {
+                const cat = categories.find((c) => c.name === e.target.value);
+                setFormData({
+                  ...formData,
+                  category: e.target.value,
+                  categoryId: cat?.id || '',
+                });
+              }}
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium bg-white"
+            >
+              {categories.map((c) => (
+                <option key={c.id || c.name} value={c.name}>
+                  {c.name}
                 </option>
               ))}
             </select>
@@ -160,17 +220,24 @@ export default function CreatePremiumTestDedicatedPage() {
 
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1">
-              Cohort Batch (Optional)
+              Linked Course <span className="text-xs text-amber-600 font-normal">(Goal or Course required)</span>
             </label>
             <select
-              value={formData.batchId}
-              onChange={(e) => setFormData({ ...formData, batchId: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+              value={formData.courseId}
+              onChange={(e) => {
+                const sel = courses.find((c) => c.id === e.target.value);
+                setFormData({
+                  ...formData,
+                  courseId: e.target.value,
+                  courseTitle: sel?.title || '',
+                });
+              }}
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium bg-white"
             >
-              <option value="">No Batch Restriction</option>
-              {batches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.title}
+              <option value="">No Course Restriction (Goal Only / Universal)</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
                 </option>
               ))}
             </select>

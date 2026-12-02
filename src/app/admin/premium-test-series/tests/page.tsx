@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { premiumTestService } from '@/lib/services/premiumTests';
 import { examGoalService } from '@/lib/services/examGoals';
-import { batchService } from '@/lib/services/batches';
-import { PremiumTest, ExamGoal, Batch } from '@/types';
+import { courseService } from '@/lib/services/courses';
+import { testCategoryService } from '@/lib/services/testCategories';
+import { PremiumTest, ExamGoal, Course, TestCategory } from '@/types';
 import {
   CheckSquare,
   Plus,
@@ -28,6 +29,7 @@ import {
   Save,
   X,
   ExternalLink,
+  Layers,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -35,10 +37,12 @@ export default function PremiumTestsManagerPage() {
   const router = useRouter();
   const [tests, setTests] = useState<PremiumTest[]>([]);
   const [examGoals, setExamGoals] = useState<ExamGoal[]>([]);
-  const [batches, setBatches] = useState<Batch[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [categories, setCategories] = useState<TestCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedGoal, setSelectedGoal] = useState('ALL');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
 
   // Inline Quick Real-time Price Editing State
   const [editingPriceTestId, setEditingPriceTestId] = useState<string | null>(null);
@@ -52,7 +56,11 @@ export default function PremiumTestsManagerPage() {
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    examGoal: 'SCHOOL EDUCATION',
+    examGoal: '',
+    category: 'Full Length Mocks',
+    categoryId: '',
+    courseId: '',
+    courseTitle: '',
     batchId: '',
     price: '299',
     originalPrice: '999',
@@ -73,15 +81,17 @@ export default function PremiumTestsManagerPage() {
   async function loadAll() {
     try {
       setLoading(true);
-      const [testsRes, goalsRes, batchesRes] = await Promise.all([
+      const [testsRes, goalsRes, coursesRes, catsRes] = await Promise.all([
         premiumTestService.listTests(1, 100, selectedGoal),
         examGoalService.list(1, 50).catch(() => ({ data: [] })),
-        batchService.list(1, 100).catch(() => ({ data: [] })),
+        courseService.list(1, 100).catch(() => ({ data: [] })),
+        testCategoryService.list().catch(() => []),
       ]);
 
       setTests(testsRes.data || []);
       setExamGoals(goalsRes.data || []);
-      setBatches(batchesRes.data || []);
+      setCourses(coursesRes.data || []);
+      setCategories(catsRes || []);
     } catch (e) {
       console.error(e);
       toast.error('Failed to load tests');
@@ -126,8 +136,12 @@ export default function PremiumTestsManagerPage() {
     setFormData({
       title: '',
       description: '',
-      examGoal: selectedGoal !== 'ALL' ? selectedGoal : 'SCHOOL EDUCATION',
-      batchId: batches[0]?.id || '',
+      examGoal: selectedGoal !== 'ALL' ? selectedGoal : '',
+      category: categories[0]?.name || 'Full Length Mocks',
+      categoryId: categories[0]?.id || '',
+      courseId: '',
+      courseTitle: '',
+      batchId: '',
       price: '299',
       originalPrice: '999',
       discount: '70% OFF',
@@ -147,7 +161,11 @@ export default function PremiumTestsManagerPage() {
     setFormData({
       title: test.title || '',
       description: test.description || '',
-      examGoal: test.examGoal || 'SCHOOL EDUCATION',
+      examGoal: test.examGoal || '',
+      category: test.category || categories[0]?.name || 'Full Length Mocks',
+      categoryId: test.categoryId || categories.find((c) => c.name === test.category)?.id || '',
+      courseId: test.courseId || '',
+      courseTitle: test.courseTitle || '',
       batchId: test.batchId || '',
       price: String(test.price ?? 299),
       originalPrice: String(test.originalPrice ?? 999),
@@ -170,6 +188,11 @@ export default function PremiumTestsManagerPage() {
       return;
     }
 
+    if (!formData.examGoal && !formData.courseId) {
+      toast.error('Please select either an Exam Goal or a Linked Course (or both)!');
+      return;
+    }
+
     try {
       const p = parseFloat(formData.price) || 0;
       const op = parseFloat(formData.originalPrice) || p;
@@ -178,10 +201,16 @@ export default function PremiumTestsManagerPage() {
         disc = `${Math.round(((op - p) / op) * 100)}% OFF`;
       }
 
+      const selCourse = courses.find((c) => c.id === formData.courseId);
+
       const payload: any = {
         title: formData.title,
         description: formData.description,
         examGoal: formData.examGoal,
+        category: formData.category,
+        categoryId: formData.categoryId || undefined,
+        courseId: formData.courseId || undefined,
+        courseTitle: selCourse?.title || undefined,
         batchId: formData.batchId || undefined,
         price: p,
         originalPrice: op,
@@ -247,13 +276,19 @@ export default function PremiumTestsManagerPage() {
       !searchTerm ||
       t.title?.toLowerCase().includes(q) ||
       t.description?.toLowerCase().includes(q) ||
-      t.examGoal?.toLowerCase().includes(q);
+      t.examGoal?.toLowerCase().includes(q) ||
+      t.category?.toLowerCase().includes(q);
 
     const matchesGoal =
       selectedGoal === 'ALL' ||
-      (t.examGoal && t.examGoal.toUpperCase().includes(selectedGoal.toUpperCase()));
+      (t.examGoal && t.examGoal.toUpperCase().includes(selectedGoal.toUpperCase())) ||
+      (!t.examGoal && t.courseId);
 
-    return matchesSearch && matchesGoal;
+    const matchesCategory =
+      selectedCategory === 'ALL' ||
+      (t.category && t.category.toLowerCase().trim() === selectedCategory.toLowerCase().trim());
+
+    return matchesSearch && matchesGoal && matchesCategory;
   });
 
   return (
@@ -296,7 +331,7 @@ export default function PremiumTestsManagerPage() {
               <button
                 key={goal}
                 onClick={() => setSelectedGoal(goal)}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   isSelected
                     ? 'bg-blue-600 text-white shadow-xs scale-105'
                     : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-300'
@@ -308,13 +343,50 @@ export default function PremiumTestsManagerPage() {
           })}
         </div>
 
+        {/* Dynamic Categories Filter Bar */}
+        <div className="px-5 py-2.5 bg-white border-b border-gray-200 flex items-center gap-2 overflow-x-auto scrollbar-none text-xs">
+          <span className="font-semibold text-gray-500 uppercase tracking-wider text-[11px] mr-1 flex items-center gap-1">
+            <Layers className="w-3.5 h-3.5 text-amber-500" />
+            Category:
+          </span>
+          <button
+            onClick={() => setSelectedCategory('ALL')}
+            className={`px-3 py-1 rounded-lg font-semibold transition-all whitespace-nowrap cursor-pointer ${
+              selectedCategory === 'ALL'
+                ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            All Categories
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat.id || cat.name}
+              onClick={() => setSelectedCategory(cat.name)}
+              className={`px-3 py-1 rounded-lg font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                selectedCategory.toLowerCase() === cat.name.toLowerCase()
+                  ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+          <Link
+            href="/admin/premium-test-series/categories"
+            className="text-amber-600 hover:text-amber-700 font-bold ml-2 underline whitespace-nowrap text-[11px]"
+          >
+            + Manage Categories
+          </Link>
+        </div>
+
         {/* Search */}
         <div className="p-4 bg-white flex items-center gap-3">
           <div className="flex-1 relative">
             <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
             <input
               type="text"
-              placeholder="Search tests by title, description or syllabus..."
+              placeholder="Search tests by title, description, category or syllabus..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 bg-gray-50 rounded-xl border border-gray-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -334,11 +406,11 @@ export default function PremiumTestsManagerPage() {
               <CheckSquare className="w-12 h-12 text-gray-300 mx-auto mb-2" />
               <h4 className="text-base font-semibold text-gray-800">No premium tests found</h4>
               <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-                No tests match your filter for {selectedGoal}. Click "Create Premium Test" to publish a new mock series.
+                No tests match your filter for {selectedGoal} & {selectedCategory}. Click "Create Premium Test" to publish a new mock series.
               </p>
               <button
                 onClick={handleOpenCreateModal}
-                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold"
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> Create Test Now
               </button>
@@ -355,11 +427,19 @@ export default function PremiumTestsManagerPage() {
                     className="bg-white rounded-2xl border border-gray-200/90 shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
                   >
                     <div>
-                      {/* Top Strip with Goal & Status */}
-                      <div className="p-4 bg-gray-50/80 border-b border-gray-100 flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                          {test.examGoal || 'SCHOOL EDUCATION'}
-                        </span>
+                      {/* Top Strip with Goal, Category & Status */}
+                      <div className="p-4 bg-gray-50/80 border-b border-gray-100 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            {test.examGoal || 'SCHOOL EDUCATION'}
+                          </span>
+                          {test.category && (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+                              <Layers className="w-3 h-3 text-amber-600" />
+                              {test.category}
+                            </span>
+                          )}
+                        </div>
 
                         <div className="flex items-center gap-2">
                           <button
@@ -581,23 +661,63 @@ export default function PremiumTestsManagerPage() {
                 />
               </div>
 
-              {/* Exam Goal & Batch */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Exam Goal, Category & Course */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Exam Goal <span className="text-red-500">*</span>
+                    Exam Goal <span className="text-[11px] text-amber-600 font-normal">(Goal or Course required)</span>
                   </label>
                   <select
                     value={formData.examGoal}
                     onChange={(e) => setFormData({ ...formData, examGoal: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium bg-white text-gray-900"
                   >
-                    <option value="SCHOOL EDUCATION">SCHOOL EDUCATION</option>
-                    <option value="COMPETETIVE EXAMS">COMPETETIVE EXAMS</option>
-                    <option value="TECHNICAL TRAININGS">TECHNICAL TRAININGS</option>
-                    {examGoals.map((g) => (
-                      <option key={g.id} value={g.label}>
-                        {g.label}
+                    <option value="">No Exam Goal (Course Only)</option>
+                    {Array.from(
+                      new Set([
+                        'SCHOOL EDUCATION',
+                        'COMPETETIVE EXAMS',
+                        'TECHNICAL TRAININGS',
+                        ...examGoals.map((g) => g.label.trim()),
+                      ])
+                    )
+                      .filter(Boolean)
+                      .map((goal) => (
+                        <option key={goal} value={goal}>
+                          {goal}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-semibold text-gray-700">
+                      Test Category <span className="text-red-500">*</span>
+                    </label>
+                    <Link
+                      href="/admin/premium-test-series/categories"
+                      className="text-[11px] text-amber-600 font-bold hover:underline"
+                      target="_blank"
+                    >
+                      + Manage
+                    </Link>
+                  </div>
+                  <select
+                    value={formData.category}
+                    onChange={(e) => {
+                      const cat = categories.find((c) => c.name === e.target.value);
+                      setFormData({
+                        ...formData,
+                        category: e.target.value,
+                        categoryId: cat?.id || '',
+                      });
+                    }}
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium bg-white text-gray-900"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id || c.name} value={c.name}>
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -605,17 +725,24 @@ export default function PremiumTestsManagerPage() {
 
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
-                    Linked Batch (Optional)
+                    Linked Course <span className="text-[11px] text-amber-600 font-normal">(Goal or Course required)</span>
                   </label>
                   <select
-                    value={formData.batchId}
-                    onChange={(e) => setFormData({ ...formData, batchId: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                    value={formData.courseId}
+                    onChange={(e) => {
+                      const sel = courses.find((c) => c.id === e.target.value);
+                      setFormData({
+                        ...formData,
+                        courseId: e.target.value,
+                        courseTitle: sel?.title || '',
+                      });
+                    }}
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium bg-white text-gray-900"
                   >
-                    <option value="">No Batch Restriction (Universal)</option>
-                    {batches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.title}
+                    <option value="">No Course Restriction (Goal Only / Universal)</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
                       </option>
                     ))}
                   </select>
@@ -623,7 +750,7 @@ export default function PremiumTestsManagerPage() {
               </div>
 
               {/* Price & MRP Pricing */}
-              <div className="p-4 bg-amber-50/70 rounded-xl border border-amber-200">
+              <div className="p-4 bg-gradient-to-br from-amber-50 to-orange-50/50 rounded-xl border border-amber-200">
                 <div className="flex items-center gap-1.5 font-bold text-amber-900 mb-3">
                   <Zap className="w-4 h-4 text-amber-600" />
                   <span>Real-Time Pricing & Discount Configuration</span>
@@ -639,7 +766,7 @@ export default function PremiumTestsManagerPage() {
                       placeholder="299"
                       value={formData.price}
                       onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                      className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-black text-gray-900"
+                      className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-amber-500 font-black text-gray-900 bg-white"
                     />
                   </div>
 
@@ -653,7 +780,7 @@ export default function PremiumTestsManagerPage() {
                       placeholder="999"
                       value={formData.originalPrice}
                       onChange={(e) => setFormData({ ...formData, originalPrice: e.target.value })}
-                      className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-600 font-bold"
+                      className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-amber-500 text-gray-600 font-bold bg-white"
                     />
                   </div>
 
@@ -666,7 +793,7 @@ export default function PremiumTestsManagerPage() {
                       placeholder="70% OFF"
                       value={formData.discount}
                       onChange={(e) => setFormData({ ...formData, discount: e.target.value })}
-                      className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold text-emerald-700"
+                      className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold text-emerald-700 bg-white"
                     />
                   </div>
                 </div>

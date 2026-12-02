@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { testService } from '@/lib/services/tests';
-import { batchService } from '@/lib/services/batches';
+import { courseService } from '@/lib/services/courses';
 import { createTestFormSchema, CreateTestFormSchema } from '@/schemas';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,7 +14,7 @@ export default function CreateTestPage() {
   const router = useRouter();
   const { adminUser } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [batchOptions, setBatchOptions] = useState<Array<{ label: string; value: string }>>([]);
+  const [courseOptions, setCourseOptions] = useState<Array<{ label: string; value: string }>>([]);
 
   const {
     register,
@@ -29,22 +29,22 @@ export default function CreateTestPage() {
 
   useEffect(() => {
     let mounted = true;
-    const loadBatches = async () => {
+    const loadCourses = async () => {
       try {
-        const res = await batchService.list(1, 100);
+        const res = await courseService.list(1, 100);
         if (!mounted) return;
-        setBatchOptions(
-          res.data.map((batch: any) => ({
-            label: batch.title || 'Untitled',
-            value: batch.id,
+        setCourseOptions(
+          res.data.map((course: any) => ({
+            label: course.title || 'Untitled',
+            value: course.id,
           }))
         );
       } catch (err) {
-        console.error('Failed to load batches', err);
+        console.error('Failed to load courses', err);
       }
     };
 
-    loadBatches();
+    loadCourses();
     return () => {
       mounted = false;
     };
@@ -58,7 +58,11 @@ export default function CreateTestPage() {
 
     try {
       setLoading(true);
-      const testId = await testService.create(formData, adminUser.uid);
+      const sel = courseOptions.find((c) => c.value === formData.courseId);
+      const testId = await testService.create(
+        { ...formData, courseTitle: sel?.label || '' },
+        adminUser.uid
+      );
       if (!testId) {
         throw new Error('No test ID received from server');
       }
@@ -93,20 +97,20 @@ export default function CreateTestPage() {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Batch <span className="text-red-500">*</span>
+              Course <span className="text-gray-400 font-normal">(Optional)</span>
             </label>
             <select
-              {...register('batchId')}
+              {...register('courseId')}
               className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
             >
-              <option value="">Select Batch</option>
-              {batchOptions.map((opt) => (
+              <option value="">Select Course (General / All)</option>
+              {courseOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
             </select>
-            {errors.batchId && <p className="mt-1 text-sm text-red-600">{String(errors.batchId?.message)}</p>}
+            {errors.courseId && <p className="mt-1 text-sm text-red-600">{String(errors.courseId?.message)}</p>}
           </div>
 
           <div>

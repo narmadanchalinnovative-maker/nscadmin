@@ -42,9 +42,19 @@ interface FileInfo {
   hlsUrl?: string;
 }
 
+interface DiskStats {
+  totalBytes: number;
+  usedBytes: number;
+  availableBytes: number;
+  usedPct: number;
+  mount: string;
+}
+
 export default function StorageManagerPage() {
   const { adminUser } = useAuth();
   const [stats, setStats] = useState<StorageStats | null>(null);
+  const [disk, setDisk] = useState<DiskStats | null>(null);
+  const [liveSync, setLiveSync] = useState(true);
   const [files, setFiles] = useState<FileInfo[]>([]);
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
@@ -61,8 +71,16 @@ export default function StorageManagerPage() {
     fetchStorageData();
   }, []);
 
-  const fetchStorageData = async () => {
-    setIsLoading(true);
+  useEffect(() => {
+    if (!liveSync) return;
+    const t = setInterval(() => {
+      fetchStorageData(true);
+    }, 10000);
+    return () => clearInterval(t);
+  }, [liveSync]);
+
+  const fetchStorageData = async (silent = false) => {
+    if (!silent) setIsLoading(true);
     setErrorMsg(null);
 
     try {
@@ -101,8 +119,9 @@ export default function StorageManagerPage() {
 
       if (data && data.success) {
         setStats(data.stats || null);
+        if (data.disk) setDisk(data.disk);
         setFiles(Array.isArray(data.files) ? data.files : []);
-        setSelectedFiles(new Set());
+        if (!silent) setSelectedFiles(new Set());
       } else {
         throw new Error(data?.message || 'Could not load storage data from server');
       }
@@ -267,8 +286,14 @@ export default function StorageManagerPage() {
             </button>
           )}
 
+          <label className="flex items-center gap-1.5 bg-white border border-slate-200 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer shadow-sm">
+            <input type="checkbox" checked={liveSync} onChange={(e) => setLiveSync(e.target.checked)} />
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            Live
+          </label>
+
           <button
-            onClick={fetchStorageData}
+            onClick={() => fetchStorageData(false)}
             disabled={isLoading}
             className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shadow-sm"
           >
@@ -286,11 +311,51 @@ export default function StorageManagerPage() {
             <p className="text-sm font-medium">{errorMsg}</p>
           </div>
           <button 
-            onClick={fetchStorageData} 
+            onClick={() => fetchStorageData(false)} 
             className="text-xs bg-red-100 hover:bg-red-200 text-red-800 font-semibold px-3 py-1.5 rounded-lg transition"
           >
             Try Again
           </button>
+        </div>
+      )}
+
+      {/* Real-Time VPS Disk Capacity & Available Storage */}
+      {disk && disk.totalBytes > 0 && (
+        <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-slate-800 text-white p-5 rounded-2xl shadow-md border border-slate-700/80 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                Real-Time VPS Storage ({disk.mount})
+              </div>
+              <div className="text-2xl font-extrabold mt-1">
+                {formatBytes(disk.availableBytes)}{' '}
+                <span className="text-sm font-medium text-slate-300">Available Free</span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-6 text-xs">
+              <div>
+                <div className="text-slate-400">Total Capacity</div>
+                <div className="text-base font-bold">{formatBytes(disk.totalBytes)}</div>
+              </div>
+              <div>
+                <div className="text-slate-400">Used Space</div>
+                <div className="text-base font-bold text-amber-300">{formatBytes(disk.usedBytes)} ({disk.usedPct}%)</div>
+              </div>
+              <div>
+                <div className="text-slate-400">Available Space</div>
+                <div className="text-base font-bold text-emerald-400">{formatBytes(disk.availableBytes)}</div>
+              </div>
+            </div>
+          </div>
+          <div className="w-full h-2.5 bg-slate-700/80 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-500 rounded-full ${
+                disk.usedPct >= 85 ? 'bg-rose-500' : disk.usedPct >= 70 ? 'bg-amber-400' : 'bg-emerald-400'
+              }`}
+              style={{ width: `${Math.min(100, disk.usedPct)}%` }}
+            />
+          </div>
         </div>
       )}
 

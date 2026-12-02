@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { testService } from '@/lib/services/tests';
-import { batchService } from '@/lib/services/batches';
+import { courseService } from '@/lib/services/courses';
 import { Test } from '@/types';
 import { createTestFormSchema, CreateTestFormSchema } from '@/schemas';
 import { useForm } from 'react-hook-form';
@@ -17,7 +17,7 @@ export default function EditTestPage() {
   const params = useParams();
   const { adminUser } = useAuth();
   const [test, setTest] = useState<Test & { id: string } | null>(null);
-  const [batchOptions, setBatchOptions] = useState<Array<{ label: string; value: string }>>([]);
+  const [courseOptions, setCourseOptions] = useState<Array<{ label: string; value: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -35,21 +35,22 @@ export default function EditTestPage() {
   useEffect(() => {
     async function fetchTest() {
       try {
-        const [data, batches] = await Promise.all([
+        const [data, courses] = await Promise.all([
           testService.get(testId),
-          batchService.list(1, 100),
+          courseService.list(1, 100),
         ]);
-        setBatchOptions(
-          batches.data.map((batch: any) => ({
-            label: batch.title || 'Untitled',
-            value: batch.id,
+        setCourseOptions(
+          courses.data.map((c: any) => ({
+            label: c.title || 'Untitled',
+            value: c.id,
           }))
         );
         if (data) {
           setTest(data);
           reset({
             title: data.title,
-            batchId: data.batchId,
+            courseId: data.courseId || '',
+            batchId: data.batchId || '',
             description: data.description,
             status: data.status,
           });
@@ -77,7 +78,12 @@ export default function EditTestPage() {
 
     try {
       setSubmitting(true);
-      await testService.update(test.id, formData, adminUser.uid);
+      const sel = courseOptions.find((c) => c.value === formData.courseId);
+      await testService.update(
+        test.id,
+        { ...formData, courseTitle: sel?.label || '' },
+        adminUser.uid
+      );
       toast.success('Test updated successfully');
       router.push('/admin/tests');
     } catch (error) {
@@ -114,14 +120,14 @@ export default function EditTestPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Batch <span className="text-red-500">*</span></label>
-          <select {...register('batchId')} className="w-full px-4 py-2 border rounded-lg text-gray-900">
-            <option value="">Select Batch</option>
-            {batchOptions.map((opt) => (
+          <label className="block text-sm font-medium text-gray-700 mb-1">Course <span className="text-gray-400 font-normal">(Optional)</span></label>
+          <select {...register('courseId')} className="w-full px-4 py-2 border rounded-lg text-gray-900">
+            <option value="">Select Course (General / All)</option>
+            {courseOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
-          {errors.batchId && <p className="mt-1 text-sm text-red-600">{String(errors.batchId?.message)}</p>}
+          {errors.courseId && <p className="mt-1 text-sm text-red-600">{String(errors.courseId?.message)}</p>}
         </div>
 
         <div>

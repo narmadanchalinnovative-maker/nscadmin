@@ -30,6 +30,7 @@ async function handleProxy(req: NextRequest) {
         headers,
         body,
         cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
       });
 
       const responseBody = await response.arrayBuffer();

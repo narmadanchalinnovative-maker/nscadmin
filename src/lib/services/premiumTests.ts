@@ -56,6 +56,8 @@ export const premiumTestService = {
       language: data.language || 'Hindi & English',
       isDemoAvailable: data.isDemoAvailable ?? true,
       status: data.status || 'active',
+      category: data.category || 'Full Length Mocks',
+      categoryId: data.categoryId || '',
     };
 
     // Calculate discount if not provided

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Loader2, Lock, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiService } from '@/lib/api-service';
+import { getFacultySlug, getFirstPermittedHref, isFacultyUser } from '@/lib/rbac';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
@@ -26,8 +27,13 @@ export default function LoginPage() {
         localStorage.setItem('admin_token', response.token);
         
         toast.success('Login successful!');
-        // Refresh the page or force a hard navigation so the new token is picked up
-        window.location.href = '/admin';
+        const loggedInUser = response.user;
+        if (isFacultyUser(loggedInUser)) {
+          const target = getFirstPermittedHref(loggedInUser) || `/faculty/${getFacultySlug(loggedInUser)}`;
+          window.location.href = target;
+        } else {
+          window.location.href = '/admin';
+        }
       } else {
         toast.error(response.message || 'Access denied.');
       }

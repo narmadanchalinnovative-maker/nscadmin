@@ -13,6 +13,7 @@ import {
   Tag,
   Sparkles,
   Zap,
+  Layers,
 } from 'lucide-react';
 
 const subNavTabs = [
@@ -28,6 +29,12 @@ const subNavTabs = [
     href: '/admin/premium-test-series/tests',
     icon: CheckSquare,
     badge: 'Real-time Price',
+  },
+  {
+    label: 'Test Categories',
+    href: '/admin/premium-test-series/categories',
+    icon: Layers,
+    badge: 'Dynamic',
   },
   {
     label: 'Banners & Media',

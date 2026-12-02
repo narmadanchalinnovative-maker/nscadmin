@@ -89,6 +89,7 @@ export async function listDocuments<T extends Record<string, any>>(
         data = data.filter((item: any) => {
           if (!item) return false;
           if (f.operator === '==') return item[f.field] === f.value;
+          if (f.operator === '!=') return item[f.field] !== f.value;
           if (f.operator === 'array-contains') {
             return Array.isArray(item[f.field]) && item[f.field]?.includes(f.value);
           }
@@ -135,11 +136,26 @@ export async function searchDocuments<T extends Record<string, any>>(
   searchField: string,
   searchTerm: string,
   page: number = 1,
-  limit: number = 10
+  limit: number = 10,
+  filters?: { field: string; operator: string; value: any }[]
 ): Promise<PaginatedResponse<T & { id: string }>> {
   try {
     const res = await ApiService.get(`/admin/data/${collectionName}`);
     let data: any[] = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+
+    if (filters && filters.length > 0) {
+      filters.forEach((f) => {
+        data = data.filter((item: any) => {
+          if (!item) return false;
+          if (f.operator === '==') return item[f.field] === f.value;
+          if (f.operator === '!=') return item[f.field] !== f.value;
+          if (f.operator === 'array-contains') {
+            return Array.isArray(item[f.field]) && item[f.field]?.includes(f.value);
+          }
+          return true;
+        });
+      });
+    }
 
     const term = (searchTerm || '').toLowerCase();
     data = data.filter((item: any) => {

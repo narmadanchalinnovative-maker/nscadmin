@@ -27,6 +27,22 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: '/faculty/:slug',
+        destination: '/admin',
+      },
+      {
+        source: '/faculty/:slug/:path*',
+        destination: '/admin/:path*',
+      },
+      {
+        source: '/facuilty/:slug',
+        destination: '/admin',
+      },
+      {
+        source: '/facuilty/:slug/:path*',
+        destination: '/admin/:path*',
+      },
+      {
         source: '/external-whip/:path*',
         destination: 'http://201.18.192.154:8889/:path*',
       },

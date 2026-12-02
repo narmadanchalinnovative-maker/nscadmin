@@ -197,8 +197,8 @@ export default function LiveClassChatPanel({
     if (!trimmed || sending) return;
 
     const senderName =
+      (adminUser?.role === 'faculty' ? adminUser?.name?.trim() : '') ||
       instructorName?.trim() ||
-      adminUser?.email?.split('@')[0] ||
       'Faculty';
 
     setSending(true);
@@ -340,7 +340,9 @@ export default function LiveClassChatPanel({
                         isFaculty ? 'text-blue-700' : 'text-gray-800'
                       }`}
                     >
-                      {msg.senderName}
+                      {isFaculty && msg.senderName?.trim().toLowerCase() === 'admin'
+                        ? 'Faculty'
+                        : msg.senderName}
                     </span>
                     {isFaculty && (
                       <span className="text-[10px] font-bold bg-blue-600 text-white px-1.5 py-0.5 rounded">

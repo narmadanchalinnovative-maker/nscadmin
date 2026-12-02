@@ -46,14 +46,31 @@ import {
   Crown,
   ChevronDown,
   ChevronRight,
+  Mail,
+  Server,
+  Send,
+  Globe,
+  Megaphone,
+  Workflow,
+  Code2,
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
+import {
+  hasPermission,
+  isFacultyUser,
+  isFullAdmin,
+  normalizeToAdminPath,
+  toPortalHref,
+} from '@/lib/rbac';
+import { ApiService } from '@/lib/api-service';
 
 interface MenuItem {
   label: string;
   href: string;
   icon: any;
+  permission?: string;
+  adminOnly?: boolean;
   requiresPin?: boolean;
   badge?: string;
   subItems?: { label: string; href: string; icon: any }[];
@@ -68,17 +85,17 @@ const navSections: NavSection[] = [
   {
     // Overview / Main
     items: [
-      { label: 'Dashboard', href: '/admin', icon: BarChart3 },
+      { label: 'Dashboard', href: '/admin', icon: BarChart3, permission: 'dashboard' },
     ],
   },
   {
     title: 'Academics & Content',
     items: [
-      { label: 'Courses', href: '/admin/courses', icon: BookOpen },
-      { label: 'Batches', href: '/admin/batches', icon: Users },
-      { label: 'Batch Notes', href: '/admin/notes', icon: FileText },
-      { label: 'Live Classes', href: '/admin/live-classes', icon: Video },
-      { label: 'Doubts', href: '/admin/doubts', icon: MessageCircleQuestion },
+      { label: 'Courses', href: '/admin/courses', icon: BookOpen, permission: 'courses' },
+      { label: 'Batches', href: '/admin/batches', icon: Users, permission: 'batches' },
+      { label: 'Batch Notes', href: '/admin/notes', icon: FileText, permission: 'notes' },
+      { label: 'Live Classes', href: '/admin/live-classes', icon: Video, permission: 'live_classes' },
+      { label: 'Doubts', href: '/admin/doubts', icon: MessageCircleQuestion, permission: 'doubts' },
     ],
   },
   {
@@ -88,6 +105,7 @@ const navSections: NavSection[] = [
         label: 'Premium Test Series',
         href: '/admin/premium-test-series',
         icon: Crown,
+        permission: 'premium_tests',
         badge: 'PRO',
         subItems: [
           { label: 'Purchases & Students', href: '/admin/premium-test-series/purchases', icon: Users },
@@ -98,36 +116,88 @@ const navSections: NavSection[] = [
           { label: 'Discount Coupons', href: '/admin/premium-test-series/coupons', icon: Tag },
         ],
       },
-      { label: 'Standard Tests', href: '/admin/tests', icon: CheckSquare },
-      { label: 'Test Results', href: '/admin/test-results', icon: Activity },
-      { label: 'Exam Goals', href: '/admin/exam-goals', icon: Target },
-      { label: 'Goal Logs', href: '/admin/goal-logs', icon: Activity },
+      { label: 'Standard Tests', href: '/admin/tests', icon: CheckSquare, permission: 'tests' },
+      { label: 'Test Results', href: '/admin/test-results', icon: Activity, permission: 'test_results' },
+      { label: 'Exam Goals', href: '/admin/exam-goals', icon: Target, permission: 'exam_goals' },
+      { label: 'Goal Logs', href: '/admin/goal-logs', icon: Activity, permission: 'goal_logs' },
     ],
   },
   {
     title: 'Students & Engagement',
     items: [
-      { label: 'Student Tracking', href: '/admin/student-tracking', icon: UserCheck },
-      { label: 'Analytics Hub', href: '/admin/analytics', icon: BarChart3 },
-      { label: 'Notifications', href: '/admin/notifications', icon: Bell },
-      { label: 'Support Tickets', href: '/admin/support-tickets', icon: Ticket },
+      { label: 'Student Tracking', href: '/admin/student-tracking', icon: UserCheck, permission: 'student_tracking' },
+      { label: 'Analytics Hub', href: '/admin/analytics', icon: BarChart3, permission: 'analytics' },
+      { label: 'Notifications', href: '/admin/notifications', icon: Bell, permission: 'notifications' },
+      { label: 'Support Tickets', href: '/admin/support-tickets', icon: Ticket, permission: 'support_tickets' },
     ],
   },
   {
     title: 'Portal & Marketing',
     items: [
-      { label: 'Home Builder', href: '/admin/home-builder', icon: LayoutTemplate },
-      { label: 'Banners', href: '/admin/banners', icon: ImageIcon },
-      { label: 'Coupons', href: '/admin/coupons', icon: Tag },
+      { label: 'Home Builder', href: '/admin/home-builder', icon: LayoutTemplate, permission: 'home_builder' },
+      { label: 'Banners', href: '/admin/banners', icon: ImageIcon, permission: 'banners' },
+      { label: 'Coupons', href: '/admin/coupons', icon: Tag, permission: 'coupons' },
+    ],
+  },
+  {
+    title: 'SMTP & Email Suite',
+    items: [
+      {
+        label: 'SMTP Suite',
+        href: '/admin/smtp',
+        icon: Mail,
+        adminOnly: true,
+        badge: 'PRO',
+        subItems: [
+          { label: 'Overview & Health', href: '/admin/smtp', icon: Activity },
+          { label: 'Providers & Routing', href: '/admin/smtp/providers', icon: Server },
+          { label: 'Compose, Queue & Logs', href: '/admin/smtp/compose', icon: Send },
+          { label: 'Email Templates', href: '/admin/smtp/templates', icon: FileText },
+          { label: 'Domains & Suppression', href: '/admin/smtp/domains', icon: Globe },
+          { label: 'Campaigns & Segments', href: '/admin/smtp/campaigns', icon: Megaphone },
+          { label: 'Automation Builder', href: '/admin/smtp/automation', icon: Workflow },
+          { label: 'Developer & Security', href: '/admin/smtp/developer', icon: Code2 },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'VPS & Infrastructure',
+    items: [
+      {
+        label: 'VPS Command Centre',
+        href: '/admin/vps',
+        icon: Server,
+        adminOnly: true,
+        requiresPin: true,
+        badge: 'LIVE',
+        subItems: [
+          { label: 'Live Dashboard', href: '/admin/vps?tab=overview', icon: Activity },
+          { label: 'CPU & RAM Monitor', href: '/admin/vps?tab=cpu_ram', icon: BarChart3 },
+          { label: 'Storage & File Manager', href: '/admin/vps?tab=storage_files', icon: Database },
+          { label: 'Network & Firewall', href: '/admin/vps?tab=network_firewall', icon: Globe },
+          { label: 'Process Monitor', href: '/admin/vps?tab=processes', icon: Terminal },
+          { label: 'Services & PM2', href: '/admin/vps?tab=services', icon: Server },
+          { label: 'Docker Manager', href: '/admin/vps?tab=docker', icon: Layers },
+          { label: 'Websites & SSL', href: '/admin/vps?tab=websites_ssl', icon: ShieldCheck },
+          { label: 'Database & SQL', href: '/admin/vps?tab=database', icon: Database },
+          { label: 'Users & SSH', href: '/admin/vps?tab=users_ssh', icon: Users },
+          { label: 'Logs Centre', href: '/admin/vps?tab=logs', icon: FileText },
+          { label: 'Cron & Backups', href: '/admin/vps?tab=cron_backups', icon: Clock },
+          { label: 'AI Assistant & Alerts', href: '/admin/vps?tab=ai_alerts', icon: Sparkles },
+          { label: 'Web Console', href: '/admin/vps?tab=console', icon: Terminal },
+        ],
+      },
     ],
   },
   {
     title: 'System & Security',
     items: [
-      { label: 'Storage Manager', href: '/admin/storage', icon: Database },
-      { label: 'API Directory', href: '/admin/apis', icon: Terminal, requiresPin: true },
-      { label: 'Support Info', href: '/admin/support', icon: Headset },
-      { label: 'Settings', href: '/admin/settings', icon: Settings },
+      { label: 'Faculty Access', href: '/admin/faculty-access', icon: ShieldCheck, adminOnly: true },
+      { label: 'Languages & Plugins', href: '/admin/languages', icon: Globe, adminOnly: true, badge: 'NEW' },
+      { label: 'Storage Manager', href: '/admin/storage', icon: Database, permission: 'storage' },
+      { label: 'Support Info', href: '/admin/support', icon: Headset, permission: 'support' },
+      { label: 'Settings', href: '/admin/settings', icon: Settings, permission: 'settings' },
     ],
   },
 ];
@@ -167,6 +237,22 @@ export function Sidebar() {
     '/admin/premium-test-series': true,
   });
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [cpanelLogoUrl, setCpanelLogoUrl] = useState<string>('');
+
+  useEffect(() => {
+    ApiService.get('/admin/data/app_config/branding')
+      .then((res) => {
+        const val = res?.data?.value || res?.data;
+        if (val?.cpanelLogoUrl) setCpanelLogoUrl(val.cpanelLogoUrl);
+      })
+      .catch(() => {});
+
+    const onBrandingUpdated = (ev: any) => {
+      setCpanelLogoUrl(ev?.detail?.cpanelLogoUrl || '');
+    };
+    window.addEventListener('cpanel-branding-updated', onBrandingUpdated);
+    return () => window.removeEventListener('cpanel-branding-updated', onBrandingUpdated);
+  }, []);
 
   const toggleSection = (title: string) => {
     setCollapsedSections((prev) => ({
@@ -241,7 +327,9 @@ export function Sidebar() {
     setIsSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/external-api/admin/global-search?q=${encodeURIComponent(trimmed)}`);
+        const res = await fetch(`/external-api/admin/global-search?q=${encodeURIComponent(trimmed)}`, {
+          headers: ApiService.headers,
+        });
         if (res.ok) {
           const json = await res.json();
           if (json.success && json.results) {
@@ -259,8 +347,21 @@ export function Sidebar() {
     return () => clearTimeout(timer);
   }, [searchQuery, isSearchModalOpen]);
 
-  // Filtered Navigation Pages
-  const matchedPages = menuItems.filter((item) =>
+  // Filtered Navigation Pages (respecting RBAC)
+  const visibleSections: NavSection[] = navSections
+    .map((sec) => ({
+      ...sec,
+      items: sec.items.filter((item) => {
+        if (item.adminOnly) return isFullAdmin(adminUser);
+        return hasPermission(adminUser, item.permission);
+      }),
+    }))
+    .filter((sec) => sec.items.length > 0);
+
+  const visibleMenuItems = visibleSections.flatMap((s) => s.items);
+  const normalizedPath = normalizeToAdminPath(pathname || '/admin');
+
+  const matchedPages = visibleMenuItems.filter((item) =>
     searchQuery.trim()
       ? item.label.toLowerCase().includes(searchQuery.toLowerCase())
       : false
@@ -291,6 +392,7 @@ export function Sidebar() {
   const [pinError, setPinError] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [pendingPinHref, setPendingPinHref] = useState('/admin/vps');
 
   const handleLogout = async () => {
     try {
@@ -308,10 +410,11 @@ export function Sidebar() {
       if (pinToTest === '991061') {
         setIsSuccess(true);
         if (typeof window !== 'undefined') {
+          sessionStorage.setItem('vps_command_unlocked', 'true');
           sessionStorage.setItem('vps_api_unlocked', 'true');
         }
         toast.success('Access Granted! 🔓', {
-          description: 'VPS Backend APIs directory unlocked.',
+          description: 'VPS & Infrastructure unlocked.',
         });
         setTimeout(() => {
           setShowPinModal(false);
@@ -319,7 +422,8 @@ export function Sidebar() {
           setIsSuccess(false);
           setIsVerifying(false);
           setIsOpen(false);
-          router.push('/admin/apis');
+          setExpandedItems((prev) => ({ ...prev, '/admin/vps': true }));
+          router.push(pendingPinHref || '/admin/vps');
         }, 400);
       } else {
         setPinError(true);
@@ -383,11 +487,13 @@ export function Sidebar() {
   const handleItemClick = (e: React.MouseEvent, item: MenuItem) => {
     if (item.requiresPin) {
       e.preventDefault();
-      const isAlreadyUnlocked = typeof window !== 'undefined' && sessionStorage.getItem('vps_api_unlocked') === 'true';
+      const isAlreadyUnlocked =
+        typeof window !== 'undefined' && sessionStorage.getItem('vps_command_unlocked') === 'true';
       if (isAlreadyUnlocked) {
         setIsOpen(false);
         router.push(item.href);
       } else {
+        setPendingPinHref(item.href);
         setPinInput('');
         setPinError(false);
         setIsSuccess(false);
@@ -402,7 +508,7 @@ export function Sidebar() {
   const handleSearchNavigate = (href: string) => {
     setIsSearchModalOpen(false);
     setIsOpen(false);
-    router.push(href);
+    router.push(toPortalHref(href, adminUser));
   };
 
   return (
@@ -425,55 +531,87 @@ export function Sidebar() {
         {/* =================================================================== */}
         {/* SIDEBAR HEADER & TOP SEARCH BAR (Fixed at Top)                     */}
         {/* =================================================================== */}
-        <div className="p-4 pb-3 border-b border-slate-800/80 shrink-0 bg-slate-900/95 backdrop-blur-xs">
-          <div className="flex items-center justify-between mb-3.5">
-            <div>
-              <h1 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
-                <span>Admin</span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30">
-                  {adminUser?.role || 'Superadmin'}
-                </span>
-              </h1>
-              <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Narmadanchal Portal</p>
+        <div className="px-3.5 pt-3.5 pb-3 border-b border-slate-800/80 shrink-0 bg-slate-900/95 backdrop-blur-xs space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="relative shrink-0">
+              {cpanelLogoUrl ? (
+                <img
+                  src={cpanelLogoUrl}
+                  alt="CPanel Logo"
+                  className="w-10 h-10 rounded-xl object-cover border border-slate-700/90 ring-1 ring-white/10 shadow-sm"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-blue-600 flex items-center justify-center text-white font-extrabold text-sm ring-1 ring-white/15 shadow-sm">
+                  {isFacultyUser(adminUser) ? 'F' : 'C'}
+                </div>
+              )}
+              <span
+                className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-900"
+                title="System Online"
+              />
             </div>
-            <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Online
-            </span>
+
+            <div className="min-w-0 flex-1">
+              <style>{`@import url('https://fonts.googleapis.com/css2?family=Pacifico&display=swap');`}</style>
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex flex-col">
+                  <h1
+                    style={{ fontFamily: "'Pacifico', 'Brush Script MT', 'Segoe Script', cursive" }}
+                    className="text-[20px] font-normal tracking-wide bg-gradient-to-r from-white via-amber-100 to-sky-200 bg-clip-text text-transparent leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] pb-0.5"
+                  >
+                    {isFacultyUser(adminUser) ? 'Faculty' : 'CPanel'}
+                  </h1>
+                  <svg viewBox="0 0 110 8" className="w-20 h-1.5 -mt-0.5 text-amber-400/85" fill="none">
+                    <path
+                      d="M2 5.5C28 1.5 64 1.5 108 4.5C78 5.2 44 6.2 14 6.8"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
+                <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/25 capitalize whitespace-nowrap leading-none">
+                  {isFacultyUser(adminUser)
+                    ? (adminUser?.designation || 'Faculty')
+                    : (adminUser?.role || 'Super Admin').replace(/_/g, ' ')}
+                </span>
+              </div>
+              <p className="text-[10px] tracking-[0.12em] uppercase text-slate-400 mt-1 font-semibold truncate leading-tight">
+                {isFacultyUser(adminUser) ? (adminUser?.name || 'Faculty Portal') : '• Narmadanchal Portal •'}
+              </p>
+            </div>
           </div>
 
           {/* TOP OMNISEARCH BAR */}
-          <div className="relative">
-            <button
-              onClick={() => setIsSearchModalOpen(true)}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 hover:border-slate-600 text-slate-400 hover:text-slate-200 transition-all text-left shadow-inner group cursor-pointer"
-              title="Search students, courses, APIs (Ctrl+K)"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-400 transition-colors shrink-0" />
-                <span className="text-xs truncate font-medium text-slate-400 group-hover:text-slate-300">
-                  Search anything...
-                </span>
-              </div>
-              <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-400 bg-slate-950 border border-slate-700/90 rounded shadow-xs">
-                ⌘K
-              </kbd>
-            </button>
-          </div>
+          <button
+            onClick={() => setIsSearchModalOpen(true)}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 hover:border-slate-600 text-slate-400 hover:text-slate-200 transition-all text-left group cursor-pointer"
+            title="Search students, courses, APIs (Ctrl+K)"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-400 transition-colors shrink-0" />
+              <span className="text-xs truncate font-medium text-slate-400 group-hover:text-slate-200">
+                Search anything...
+              </span>
+            </div>
+            <kbd className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-400 bg-slate-900/90 border border-slate-700/80 rounded">
+              ⌘K
+            </kbd>
+          </button>
         </div>
 
         {/* =================================================================== */}
         {/* STRUCTURED NAVIGATION SECTIONS (Scrollable Content Area)            */}
         {/* =================================================================== */}
         <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-3.5 [scrollbar-width:thin] [scrollbar-color:rgba(100,116,139,0.3)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-700/40 [&::-webkit-scrollbar-thumb]:rounded-full">
-          {navSections.map((section, sIdx) => {
+          {visibleSections.map((section, sIdx) => {
             const hasSectionTitle = Boolean(section.title);
             // Check if any item in this section is currently active
             const isSectionActive = section.items.some((item) => {
-              if (item.href === '/admin') return pathname === '/admin';
-              if (pathname === item.href) return true;
-              if (item.subItems && item.subItems.some((sub) => pathname === sub.href || pathname.startsWith(sub.href))) return true;
-              return pathname.startsWith(item.href);
+              if (item.href === '/admin') return normalizedPath === '/admin';
+              if (normalizedPath === item.href) return true;
+              if (item.subItems && item.subItems.some((sub) => normalizedPath === sub.href || normalizedPath.startsWith(sub.href))) return true;
+              return normalizedPath.startsWith(item.href);
             });
 
             // Collapse state: active sections always stay visible
@@ -508,9 +646,10 @@ export function Sidebar() {
                   <div className="space-y-0.5 animate-in fade-in duration-150">
                     {section.items.map((item) => {
                       const Icon = item.icon;
+                      const portalHref = toPortalHref(item.href, adminUser);
                       const hasSub = Boolean(item.subItems && item.subItems.length > 0);
-                      const isSubActive = hasSub && item.subItems!.some((s) => pathname === s.href || pathname.startsWith(s.href));
-                      const isActive = item.href === '/admin' ? pathname === '/admin' : pathname === item.href || isSubActive;
+                      const isSubActive = hasSub && item.subItems!.some((s) => normalizedPath === s.href || normalizedPath.startsWith(s.href));
+                      const isActive = item.href === '/admin' ? normalizedPath === '/admin' : normalizedPath === item.href || isSubActive;
                       const isExpanded = expandedItems[item.href] ?? (isActive || isSubActive);
 
                       return (
@@ -524,15 +663,25 @@ export function Sidebar() {
                                 : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
                             }`}
                             onClick={(e) => {
+                              if (item.requiresPin && typeof window !== 'undefined' && sessionStorage.getItem('vps_command_unlocked') !== 'true') {
+                                e.preventDefault();
+                                setPendingPinHref(portalHref);
+                                setPinInput('');
+                                setPinError(false);
+                                setShowPinModal(true);
+                                return;
+                              }
                               if (hasSub) {
                                 e.preventDefault();
                                 setExpandedItems((prev) => ({ ...prev, [item.href]: !isExpanded }));
-                                if (!pathname.startsWith(item.href)) {
-                                  router.push(item.href);
+                                if (!normalizedPath.startsWith(item.href)) {
+                                  router.push(portalHref);
                                 }
                               } else {
                                 handleItemClick(e, item);
-                                router.push(item.href);
+                                if (!item.requiresPin) {
+                                  router.push(portalHref);
+                                }
                               }
                             }}
                           >
@@ -582,12 +731,13 @@ export function Sidebar() {
                             <div className="pl-2.5 pr-1 py-1 space-y-0.5 border-l-2 border-amber-500/40 ml-4 animate-in slide-in-from-top-1 duration-150">
                               {item.subItems!.map((sub) => {
                                 const SubIcon = sub.icon;
+                                const subPortalHref = toPortalHref(sub.href, adminUser);
                                 const isThisSubActive =
-                                  pathname === sub.href || (sub.href !== item.href && pathname.startsWith(sub.href));
+                                  normalizedPath === sub.href || (sub.href !== item.href && normalizedPath.startsWith(sub.href));
                                 return (
                                   <Link
                                     key={sub.href}
-                                    href={sub.href}
+                                    href={subPortalHref}
                                     onClick={() => setIsOpen(false)}
                                     className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all ${
                                       isThisSubActive

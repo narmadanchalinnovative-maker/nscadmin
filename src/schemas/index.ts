@@ -161,7 +161,9 @@ export const createLectureFormSchema = z.object({
 
 export const createTestFormSchema = z.object({
   title: z.string().min(1, 'Title is required').max(255),
-  batchId: z.string().min(1, 'Batch is required'),
+  courseId: z.string().optional().nullable().or(z.literal('')),
+  courseTitle: z.string().optional().nullable().or(z.literal('')),
+  batchId: z.string().optional().nullable().or(z.literal('')),
   description: z.string().min(1, 'Description is required').max(2000),
   status: statusSchema.default('active'),
 });

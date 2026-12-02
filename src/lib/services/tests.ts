@@ -13,7 +13,7 @@ const COLLECTION_NAME = 'tests';
 
 export const testService = {
   async create(data: Omit<Test, 'id'>, userId: string) {
-    const id = await createDocument<Test>(COLLECTION_NAME, data, userId);
+    const id = await createDocument<Test>(COLLECTION_NAME, { ...data, isPremium: false } as any, userId);
     return id;
   },
 
@@ -43,19 +43,24 @@ export const testService = {
     await toggleStatus(COLLECTION_NAME, id, currentStatus, userId);
   },
 
-  async list(page = 1, limit = 10, filters?: any) {
+  async list(page = 1, limit = 10, filters: any[] = []) {
+    const combinedFilters = [
+      ...(Array.isArray(filters) ? filters : []),
+      { field: 'isPremium', operator: '!=', value: true },
+    ];
     return listDocuments<Test>(
       COLLECTION_NAME,
       page,
       limit,
-      filters as any,
+      combinedFilters,
       'createdAt',
       'desc'
     );
   },
 
   async search(searchTerm: string, page = 1, limit = 10) {
-    return searchDocuments<Test>(COLLECTION_NAME, 'title', searchTerm, page, limit);
+    const filters = [{ field: 'isPremium', operator: '!=', value: true }];
+    return searchDocuments<Test>(COLLECTION_NAME, 'title', searchTerm, page, limit, filters);
   },
 
   async createWithBulkQuestions(

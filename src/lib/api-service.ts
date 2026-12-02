@@ -67,7 +67,7 @@ export class ApiService {
         return { success: res.ok, status: res.status, data: [] };
       }
     } catch (err: any) {
-      console.error(`ApiService.get error on ${path}:`, err);
+      console.warn(`ApiService.get warning on ${path}:`, err?.message || err);
       return { success: false, error: err.message, data: [] };
     }
   }
@@ -89,7 +89,7 @@ export class ApiService {
         return { success: res.ok, status: res.status };
       }
     } catch (err: any) {
-      console.error(`ApiService.post error on ${path}:`, err);
+      console.warn(`ApiService.post warning on ${path}:`, err?.message || err);
       return { success: false, error: err.message };
     }
   }
