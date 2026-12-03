@@ -243,7 +243,8 @@ export function Sidebar() {
     ApiService.get('/admin/data/app_config/branding')
       .then((res) => {
         const val = res?.data?.value || res?.data;
-        if (val?.cpanelLogoUrl) setCpanelLogoUrl(val.cpanelLogoUrl);
+        const resolved = val?.cpanelLogoUrl || val?.logoUrl || '';
+        if (resolved) setCpanelLogoUrl(resolved);
       })
       .catch(() => {});
 
@@ -538,6 +539,7 @@ export function Sidebar() {
                 <img
                   src={cpanelLogoUrl}
                   alt="CPanel Logo"
+                  onError={() => setCpanelLogoUrl('')}
                   className="w-10 h-10 rounded-xl object-cover border border-slate-700/90 ring-1 ring-white/10 shadow-sm"
                 />
               ) : (
