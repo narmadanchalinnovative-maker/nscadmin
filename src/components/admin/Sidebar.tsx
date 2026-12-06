@@ -53,6 +53,18 @@ import {
   Megaphone,
   Workflow,
   Code2,
+  MessageSquare,
+  ShoppingBag,
+  Plug,
+  Bot,
+  CreditCard,
+  TrendingUp,
+  Briefcase,
+  UserCog,
+  FileCheck,
+  Kanban,
+  ListChecks,
+  Upload,
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
@@ -96,6 +108,7 @@ const navSections: NavSection[] = [
       { label: 'Batch Notes', href: '/admin/notes', icon: FileText, permission: 'notes' },
       { label: 'Live Classes', href: '/admin/live-classes', icon: Video, permission: 'live_classes' },
       { label: 'Doubts', href: '/admin/doubts', icon: MessageCircleQuestion, permission: 'doubts' },
+      { label: 'P2P Mesh Network', href: '/admin/p2p-network', icon: Radio, permission: 'p2p_network' },
     ],
   },
   {
@@ -146,7 +159,7 @@ const navSections: NavSection[] = [
         label: 'SMTP Suite',
         href: '/admin/smtp',
         icon: Mail,
-        adminOnly: true,
+        permission: 'smtp_suite',
         badge: 'PRO',
         subItems: [
           { label: 'Overview & Health', href: '/admin/smtp', icon: Activity },
@@ -162,13 +175,106 @@ const navSections: NavSection[] = [
     ],
   },
   {
+    title: 'WhatsApp CRM',
+    items: [
+      { label: 'Dashboard', href: '/admin/whatsapp', icon: BarChart3, permission: 'whatsapp_crm', badge: 'LIVE' },
+      { label: 'Inbox', href: '/admin/whatsapp/inbox', icon: MessageSquare, permission: 'whatsapp_crm' },
+      {
+        label: 'Contacts',
+        href: '/admin/whatsapp/contacts',
+        icon: Users,
+        permission: 'whatsapp_crm',
+        subItems: [
+          { label: 'All Contacts', href: '/admin/whatsapp/contacts', icon: Users },
+          { label: 'Segments / Lists', href: '/admin/whatsapp/contacts?tab=segments', icon: Layers },
+          { label: 'Tags & Attributes', href: '/admin/whatsapp/contacts?tab=tags', icon: Tag },
+          { label: 'Import / Export', href: '/admin/whatsapp/contacts?tab=import-export', icon: Upload },
+        ],
+      },
+      {
+        label: 'Sales CRM',
+        href: '/admin/whatsapp/sales',
+        icon: Target,
+        permission: 'whatsapp_crm',
+        subItems: [
+          { label: 'Leads', href: '/admin/whatsapp/sales?tab=leads', icon: UserCheck },
+          { label: 'Pipeline (Kanban)', href: '/admin/whatsapp/sales?tab=pipeline', icon: Kanban },
+          { label: 'Tasks & Follow-ups', href: '/admin/whatsapp/sales?tab=tasks', icon: ListChecks },
+          { label: 'Deals / Orders', href: '/admin/whatsapp/sales?tab=deals', icon: Briefcase },
+        ],
+      },
+      {
+        label: 'Campaigns',
+        href: '/admin/whatsapp/campaigns',
+        icon: Megaphone,
+        permission: 'whatsapp_crm',
+        subItems: [
+          { label: 'Broadcasts', href: '/admin/whatsapp/campaigns?tab=broadcasts', icon: Send },
+          { label: 'Scheduled / Recurring', href: '/admin/whatsapp/campaigns?tab=scheduled', icon: Clock },
+          { label: 'Drip Sequences', href: '/admin/whatsapp/campaigns?tab=drip', icon: Workflow },
+          { label: 'Click-to-WhatsApp Ads', href: '/admin/whatsapp/campaigns?tab=ads', icon: TrendingUp },
+        ],
+      },
+      {
+        label: 'Automation',
+        href: '/admin/whatsapp/automation',
+        icon: Bot,
+        permission: 'whatsapp_crm',
+        subItems: [
+          { label: 'Chatbot Flow Builder', href: '/admin/whatsapp/automation?tab=flows', icon: Workflow },
+          { label: 'Workflows (Trigger → Action)', href: '/admin/whatsapp/automation?tab=workflows', icon: Activity },
+          { label: 'Auto-replies / Away / Welcome', href: '/admin/whatsapp/automation?tab=auto-replies', icon: MessageSquare },
+          { label: 'AI Agent / AnswerBot', href: '/admin/whatsapp/automation?tab=ai-agent', icon: Sparkles },
+        ],
+      },
+      { label: 'Templates', href: '/admin/whatsapp/templates', icon: FileCheck, permission: 'whatsapp_crm' },
+      {
+        label: 'Commerce',
+        href: '/admin/whatsapp/commerce',
+        icon: ShoppingBag,
+        permission: 'whatsapp_crm',
+        subItems: [
+          { label: 'Catalog / Products', href: '/admin/whatsapp/commerce?tab=catalog', icon: ShoppingBag },
+          { label: 'Orders', href: '/admin/whatsapp/commerce?tab=orders', icon: FileText },
+          { label: 'Payments / Links', href: '/admin/whatsapp/commerce?tab=payments', icon: CreditCard },
+        ],
+      },
+      { label: 'Analytics & Reports', href: '/admin/whatsapp/analytics', icon: TrendingUp, permission: 'whatsapp_crm' },
+      {
+        label: 'Integrations & API',
+        href: '/admin/whatsapp/integrations',
+        icon: Plug,
+        permission: 'whatsapp_crm',
+        subItems: [
+          { label: 'Webhooks', href: '/admin/whatsapp/integrations?tab=webhooks', icon: Radio },
+          { label: 'API Keys', href: '/admin/whatsapp/integrations?tab=api-keys', icon: KeyRound },
+          { label: 'Shopify / Woo / Razorpay / Zapier', href: '/admin/whatsapp/integrations?tab=connectors', icon: Plug },
+        ],
+      },
+      { label: 'Team & Roles', href: '/admin/whatsapp/team', icon: UserCog, permission: 'whatsapp_crm' },
+      {
+        label: 'Settings',
+        href: '/admin/whatsapp/settings',
+        icon: Settings,
+        permission: 'whatsapp_crm',
+        subItems: [
+          { label: 'WhatsApp Number & Profile', href: '/admin/whatsapp/settings?tab=numbers', icon: Smartphone },
+          { label: 'Business Hours', href: '/admin/whatsapp/settings?tab=hours', icon: Clock },
+          { label: 'Quick Replies', href: '/admin/whatsapp/settings?tab=quick-replies', icon: MessageSquare },
+          { label: 'Billing / Wallet', href: '/admin/whatsapp/settings?tab=billing', icon: CreditCard },
+          { label: 'Compliance (Opt-in/Opt-out)', href: '/admin/whatsapp/settings?tab=compliance', icon: ShieldCheck },
+        ],
+      },
+    ],
+  },
+  {
     title: 'VPS & Infrastructure',
     items: [
       {
         label: 'VPS Command Centre',
         href: '/admin/vps',
         icon: Server,
-        adminOnly: true,
+        permission: 'vps_panel',
         requiresPin: true,
         badge: 'LIVE',
         subItems: [
@@ -194,7 +300,7 @@ const navSections: NavSection[] = [
     title: 'System & Security',
     items: [
       { label: 'Faculty Access', href: '/admin/faculty-access', icon: ShieldCheck, adminOnly: true },
-      { label: 'Languages & Plugins', href: '/admin/languages', icon: Globe, adminOnly: true, badge: 'NEW' },
+      { label: 'Languages & Plugins', href: '/admin/languages', icon: Globe, permission: 'languages', badge: 'NEW' },
       { label: 'Storage Manager', href: '/admin/storage', icon: Database, permission: 'storage' },
       { label: 'Support Info', href: '/admin/support', icon: Headset, permission: 'support' },
       { label: 'Settings', href: '/admin/settings', icon: Settings, permission: 'settings' },

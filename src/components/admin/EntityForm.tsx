@@ -18,7 +18,7 @@ interface EntityFormProps {
   fields: {
     name: string;
     label: string;
-    type?: 'text' | 'textarea' | 'select' | 'url' | 'number' | 'image' | 'video' | 'pdf' | 'datetime-local';
+    type?: 'text' | 'textarea' | 'select' | 'url' | 'number' | 'image' | 'video' | 'pdf' | 'date' | 'datetime-local';
     placeholder?: string;
     required?: boolean;
     options?: Array<{ label: string; value: string }>;

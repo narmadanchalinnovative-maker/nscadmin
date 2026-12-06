@@ -3,6 +3,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
+import { ApiService } from '@/lib/api-service';
+import { toPortalHref } from '@/lib/rbac';
 import { io, Socket } from 'socket.io-client';
 import {
   Users,
@@ -165,7 +167,8 @@ export default function DashboardPage() {
     if (!isSilent) setLoading(true);
     setRefreshing(true);
     try {
-      const res = await fetch('/external-api/admin/dashboard-analytics', {
+      const res = await ApiService.fetchWithRetry('/admin/dashboard-analytics', {
+        headers: ApiService.headers,
         cache: 'no-store',
       });
       if (res.ok) {
@@ -286,7 +289,7 @@ export default function DashboardPage() {
 
         <div className="flex items-center gap-2.5 flex-wrap">
           <Link
-            href="/admin/notifications"
+            href={toPortalHref('/admin/notifications', adminUser)}
             className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
           >
             <Bell className="w-3.5 h-3.5" />
@@ -294,7 +297,7 @@ export default function DashboardPage() {
           </Link>
 
           <Link
-            href="/admin/courses/new"
+            href={toPortalHref('/admin/courses/new', adminUser)}
             className="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -302,7 +305,7 @@ export default function DashboardPage() {
           </Link>
 
           <Link
-            href="/admin/batches/new"
+            href={toPortalHref('/admin/batches/new', adminUser)}
             className="inline-flex items-center gap-2 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-semibold transition-colors"
           >
             <Layers className="w-3.5 h-3.5" />
@@ -325,7 +328,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {/* KPI 1: Students */}
         <Link
-          href="/admin/student-tracking"
+          href={toPortalHref('/admin/student-tracking', adminUser)}
           className="group bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between"
         >
           <div>
@@ -371,7 +374,7 @@ export default function DashboardPage() {
 
         {/* KPI 3: Academic Curriculum */}
         <Link
-          href="/admin/courses"
+          href={toPortalHref('/admin/courses', adminUser)}
           className="group bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-indigo-400 hover:shadow-md transition-all flex flex-col justify-between"
         >
           <div>
@@ -395,7 +398,7 @@ export default function DashboardPage() {
 
         {/* KPI 4: Tests & Quizzes */}
         <Link
-          href="/admin/tests"
+          href={toPortalHref('/admin/tests', adminUser)}
           className="group bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-violet-400 hover:shadow-md transition-all flex flex-col justify-between"
         >
           <div>
@@ -419,7 +422,7 @@ export default function DashboardPage() {
 
         {/* KPI 5: Doubts & Support */}
         <Link
-          href="/admin/doubts"
+          href={toPortalHref('/admin/doubts', adminUser)}
           className="group bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-amber-400 hover:shadow-md transition-all flex flex-col justify-between"
         >
           <div>
@@ -466,7 +469,7 @@ export default function DashboardPage() {
                 </p>
               </div>
               <Link
-                href="/admin/courses"
+                href={toPortalHref('/admin/courses', adminUser)}
                 className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
               >
                 All Courses <ArrowUpRight className="w-3.5 h-3.5" />
@@ -532,7 +535,7 @@ export default function DashboardPage() {
               Verified by PostgreSQL course engine
             </span>
             <Link
-              href="/admin/batches"
+              href={toPortalHref('/admin/batches', adminUser)}
               className="font-semibold text-slate-700 hover:text-slate-900 flex items-center gap-1"
             >
               Batch Schedules & Notes <ChevronRight className="w-3.5 h-3.5" />
@@ -554,7 +557,7 @@ export default function DashboardPage() {
                 </p>
               </div>
               <Link
-                href="/admin/student-tracking"
+                href={toPortalHref('/admin/student-tracking', adminUser)}
                 className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
               >
                 Track All <ArrowUpRight className="w-3.5 h-3.5" />
@@ -612,7 +615,7 @@ export default function DashboardPage() {
 
           <div className="mt-5 pt-3 border-t border-slate-100">
             <Link
-              href="/admin/student-tracking"
+              href={toPortalHref('/admin/student-tracking', adminUser)}
               className="w-full py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 border border-slate-200 transition-colors"
             >
               <Users className="w-3.5 h-3.5 text-blue-600" />
@@ -635,7 +638,7 @@ export default function DashboardPage() {
             </p>
           </div>
           <Link
-            href="/admin/student-tracking"
+            href={toPortalHref('/admin/student-tracking', adminUser)}
             className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
           >
             Manage Student Access <ArrowUpRight className="w-3.5 h-3.5" />
@@ -715,7 +718,7 @@ export default function DashboardPage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <Link
-            href="/admin/student-tracking"
+            href={toPortalHref('/admin/student-tracking', adminUser)}
             className="p-4 bg-white rounded-xl border border-slate-200 hover:border-blue-400 hover:shadow-xs transition-all flex flex-col items-center text-center group"
           >
             <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -726,7 +729,7 @@ export default function DashboardPage() {
           </Link>
 
           <Link
-            href="/admin/courses"
+            href={toPortalHref('/admin/courses', adminUser)}
             className="p-4 bg-white rounded-xl border border-slate-200 hover:border-indigo-400 hover:shadow-xs transition-all flex flex-col items-center text-center group"
           >
             <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -737,7 +740,7 @@ export default function DashboardPage() {
           </Link>
 
           <Link
-            href="/admin/batches"
+            href={toPortalHref('/admin/batches', adminUser)}
             className="p-4 bg-white rounded-xl border border-slate-200 hover:border-emerald-400 hover:shadow-xs transition-all flex flex-col items-center text-center group"
           >
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -748,7 +751,7 @@ export default function DashboardPage() {
           </Link>
 
           <Link
-            href="/admin/tests"
+            href={toPortalHref('/admin/tests', adminUser)}
             className="p-4 bg-white rounded-xl border border-slate-200 hover:border-violet-400 hover:shadow-xs transition-all flex flex-col items-center text-center group"
           >
             <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -759,7 +762,7 @@ export default function DashboardPage() {
           </Link>
 
           <Link
-            href="/admin/live-classes"
+            href={toPortalHref('/admin/live-classes', adminUser)}
             className="p-4 bg-white rounded-xl border border-slate-200 hover:border-rose-400 hover:shadow-xs transition-all flex flex-col items-center text-center group"
           >
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -770,7 +773,7 @@ export default function DashboardPage() {
           </Link>
 
           <Link
-            href="/admin/notifications"
+            href={toPortalHref('/admin/notifications', adminUser)}
             className="p-4 bg-white rounded-xl border border-slate-200 hover:border-amber-400 hover:shadow-xs transition-all flex flex-col items-center text-center group"
           >
             <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">

@@ -78,6 +78,9 @@ export interface Course extends BaseEntity {
   batchId: string;
   videoUrl?: string;
   pdfUrl?: string;
+  startDate?: string;
+  endDate?: string;
+  duration?: string;
 }
 
 export interface Subject extends BaseEntity {

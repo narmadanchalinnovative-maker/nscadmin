@@ -103,6 +103,25 @@ export default function CreateCoursePage() {
             required: false,
           },
           {
+            name: 'startDate',
+            label: 'Course Start Date',
+            type: 'date',
+            required: false,
+          },
+          {
+            name: 'endDate',
+            label: 'Course End Date',
+            type: 'date',
+            required: false,
+          },
+          {
+            name: 'duration',
+            label: 'Duration (Optional — auto-calculated from dates if blank)',
+            type: 'text',
+            placeholder: 'e.g. 6 Months, 1 Year',
+            required: false,
+          },
+          {
             name: 'videoUrl',
             label: 'Course Intro Video',
             type: 'video',

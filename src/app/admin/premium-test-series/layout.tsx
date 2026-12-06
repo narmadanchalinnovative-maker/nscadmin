@@ -3,6 +3,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
+import { normalizeToAdminPath, toPortalHref } from '@/lib/rbac';
 import {
   Crown,
   Users,
@@ -68,6 +70,8 @@ export default function PremiumTestSeriesLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const { adminUser } = useAuth();
+  const normalizedPath = normalizeToAdminPath(pathname || '/admin/premium-test-series');
 
   return (
     <div className="space-y-6">
@@ -110,13 +114,14 @@ export default function PremiumTestSeriesLayout({
           {subNavTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = tab.exact
-              ? pathname === tab.href || pathname === '/admin/premium-test-series/purchases'
-              : pathname.startsWith(tab.href);
+              ? normalizedPath === tab.href || normalizedPath === '/admin/premium-test-series/purchases'
+              : normalizedPath.startsWith(tab.href);
+            const portalHref = toPortalHref(tab.href, adminUser);
 
             return (
               <Link
                 key={tab.href}
-                href={tab.href}
+                href={portalHref}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-md shadow-amber-500/25 scale-[1.02]'

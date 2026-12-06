@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
+import { normalizeToAdminPath, toPortalHref } from '@/lib/rbac';
 import {
   Activity,
   Server,
@@ -26,15 +28,18 @@ const SMTP_TABS = [
 
 export default function SmtpSubNav() {
   const pathname = usePathname();
+  const { adminUser } = useAuth();
+  const normalizedPath = normalizeToAdminPath(pathname || '/admin/smtp');
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-1.5 flex overflow-x-auto sm:flex-wrap gap-1 mb-4 sm:mb-5 no-scrollbar">
       {SMTP_TABS.map((t) => {
         const Icon = t.icon;
-        const active = pathname === t.href;
+        const active = normalizedPath === t.href;
+        const portalHref = toPortalHref(t.href, adminUser);
         return (
           <Link
             key={t.href}
-            href={t.href}
+            href={portalHref}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               active
                 ? 'bg-blue-600 text-white shadow-xs'

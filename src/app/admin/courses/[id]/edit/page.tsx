@@ -105,6 +105,9 @@ export default function EditCoursePage() {
           batchId: course.batchId,
           description: course.description,
           price: course.price ?? 0,
+          startDate: course.startDate ? String(course.startDate).slice(0, 10) : '',
+          endDate: course.endDate ? String(course.endDate).slice(0, 10) : '',
+          duration: course.duration || '',
           status: course.status,
         }}
         onSubmit={handleSubmit}
@@ -138,6 +141,25 @@ export default function EditCoursePage() {
             label: 'Price (₹)',
             type: 'number',
             placeholder: 'Enter price (e.g. 12500)',
+            required: false,
+          },
+          {
+            name: 'startDate',
+            label: 'Course Start Date',
+            type: 'date',
+            required: false,
+          },
+          {
+            name: 'endDate',
+            label: 'Course End Date',
+            type: 'date',
+            required: false,
+          },
+          {
+            name: 'duration',
+            label: 'Duration (Optional — auto-calculated from dates if blank)',
+            type: 'text',
+            placeholder: 'e.g. 6 Months, 1 Year',
             required: false,
           },
           {

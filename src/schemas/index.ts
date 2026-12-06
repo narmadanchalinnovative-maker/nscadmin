@@ -121,15 +121,28 @@ export const createBatchFormSchema = z.object({
   status: statusSchema.default('active'),
 });
 
-export const createCourseFormSchema = z.object({
-  title: z.string().min(1, 'Title is required').max(255),
-  batchId: z.string().min(1, 'Batch is required'),
-  description: z.string().min(1, 'Description is required').max(2000),
-  price: z.number().min(0, 'Price must be 0 or more').optional().default(0),
-  status: statusSchema.default('active'),
-  videoUrl: z.string().optional().or(z.literal('')),
-  pdfUrl: z.string().optional().or(z.literal('')),
-});
+export const createCourseFormSchema = z
+  .object({
+    title: z.string().min(1, 'Title is required').max(255),
+    batchId: z.string().min(1, 'Batch is required'),
+    description: z.string().min(1, 'Description is required').max(2000),
+    price: z.number().min(0, 'Price must be 0 or more').optional().default(0),
+    status: statusSchema.default('active'),
+    videoUrl: z.string().optional().or(z.literal('')),
+    pdfUrl: z.string().optional().or(z.literal('')),
+    startDate: z.string().optional().or(z.literal('')),
+    endDate: z.string().optional().or(z.literal('')),
+    duration: z.string().optional().or(z.literal('')),
+  })
+  .refine(
+    (data) => {
+      if (data.startDate && data.endDate) {
+        return new Date(data.endDate).getTime() >= new Date(data.startDate).getTime();
+      }
+      return true;
+    },
+    { message: 'End Date must be on or after Start Date', path: ['endDate'] }
+  );
 
 export const createSubjectFormSchema = z.object({
   title: z.string().min(1, 'Title is required').max(255),
