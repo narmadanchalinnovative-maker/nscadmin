@@ -560,12 +560,12 @@ export function AndroidEmulatorView({
         setActionMsg({ ok: false, text: data?.error || 'Action failed.' });
       } else {
         setActionMsg({ ok: true, text: data.message || 'Done!' });
-        if (action === 'sync_and_build_local' || action === 'run_apk_emulator') {
-          setShowBuildDrawer(true);
-          setLogTab('local');
-        } else if (action === 'trigger_github_web_preview') {
+        if (data.cloudTriggered || action === 'trigger_github_web_preview') {
           setShowBuildDrawer(true);
           setLogTab('ci');
+        } else if (action === 'sync_and_build_local' || action === 'run_apk_emulator') {
+          setShowBuildDrawer(true);
+          setLogTab('local');
         }
         await fetchStatus(true);
         if (action === 'download_github_artifact') {

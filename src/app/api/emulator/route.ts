@@ -984,6 +984,16 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'run_apk_emulator') {
+      if (!fs.existsSync(MOBILE_ROOT)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              'Real Debug APK + ADB phone streaming requires a local PC workspace & connected USB/AVD device. Use the interactive Browser App mode on Live Vercel!',
+          },
+          { status: 400 }
+        );
+      }
       const current = readLocalBuildStatus();
       if (current.active) {
         return NextResponse.json({
@@ -1155,6 +1165,44 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'sync_and_build_local') {
+      if (!fs.existsSync(MOBILE_ROOT)) {
+        if (!cfg.githubToken) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: 'Live Cloud admin needs a connected GitHub Token (via CI/CD Bridge) to trigger a cloud emulator rebuild.',
+            },
+            { status: 400 }
+          );
+        }
+        const dispatchRes = await ghFetch(
+          cfg,
+          `/actions/workflows/${WEB_WORKFLOW_FILE}/dispatches`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              ref: cfg.branch,
+              inputs: { branch: cfg.branch },
+            }),
+          }
+        );
+        if (!dispatchRes.ok) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error:
+                dispatchRes.data?.message ||
+                `GitHub Actions Web Preview dispatch failed (${dispatchRes.status}).`,
+            },
+            { status: dispatchRes.status || 500 }
+          );
+        }
+        return NextResponse.json({
+          ok: true,
+          cloudTriggered: true,
+          message: 'Cloud Browser Emulator build started on GitHub Actions CI! Streaming live steps below.',
+        });
+      }
       const current = readLocalBuildStatus();
       if (current.active) {
         return NextResponse.json({
