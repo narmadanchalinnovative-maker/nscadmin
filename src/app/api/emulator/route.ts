@@ -392,7 +392,11 @@ function runCommandStreaming(
   });
 }
 
-async function startAsyncLocalWebBuild(cfg: GitHubCfg, pullFromGitHub: boolean) {
+async function startAsyncLocalWebBuild(
+  cfg: GitHubCfg,
+  pullFromGitHub: boolean,
+  authHeader?: string
+) {
   const startedAt = new Date().toISOString();
   try {
     fs.writeFileSync(LOCAL_BUILD_LOG_FILE, '');
@@ -496,12 +500,41 @@ async function startAsyncLocalWebBuild(cfg: GitHubCfg, pullFromGitHub: boolean) 
 
       const localGit = await getLocalGitInfo();
       const pubspec = readPubspecVersion();
+      const bustTag = `${localGit.shortSha || 'HEAD'}-${Math.floor(Date.now() / 1000)}`;
+
+      const bootPath = path.join(destDir, 'flutter_bootstrap.js');
+      if (fs.existsSync(bootPath)) {
+        const bootSrc = fs.readFileSync(bootPath, 'utf8');
+        fs.writeFileSync(
+          bootPath,
+          bootSrc.replace(/"main\.dart\.js"/g, `"main.dart.js?v=${bustTag}"`),
+          'utf8'
+        );
+      }
+
+      fs.writeFileSync(
+        path.join(destDir, 'flutter_service_worker.js'),
+        `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+      await self.registration.unregister();
+    } catch (_) {}
+  })());
+});
+`,
+        'utf8'
+      );
+
       fs.writeFileSync(
         path.join(destDir, 'emulator-meta.json'),
         JSON.stringify(
           {
             fullSha: localGit.fullSha,
             shortSha: localGit.shortSha,
+            bustTag,
             message: localGit.message,
             branch: localGit.branch || cfg.branch,
             builtAt: new Date().toISOString(),
@@ -514,6 +547,28 @@ async function startAsyncLocalWebBuild(cfg: GitHubCfg, pullFromGitHub: boolean) 
           2
         )
       );
+
+      if (authHeader) {
+        try {
+          const tmpTar = `/tmp/nsc-emu-sync-${Date.now()}.tar.gz`;
+          await execFileAsync('tar', ['-czf', tmpTar, '.'], { cwd: destDir, timeout: 30000 });
+          const fd = new FormData();
+          fd.append('bundle', new Blob([fs.readFileSync(tmpTar)]), 'flutter-emulator.tar.gz');
+          const syncRes = await fetch(`${VPS_API_ORIGIN}/admin/ui-studio/emulator-bundle`, {
+            method: 'POST',
+            headers: { Authorization: authHeader },
+            body: fd,
+          });
+          fs.rmSync(tmpTar, { force: true });
+          appendLocalBuildLog(
+            syncRes.ok
+              ? 'Synced updated Browser Emulator bundle directly to Live VPS.'
+              : `VPS emulator sync skipped (HTTP ${syncRes.status}).`
+          );
+        } catch (syncErr: any) {
+          appendLocalBuildLog(`VPS emulator sync note: ${syncErr?.message || 'skipped'}`);
+        }
+      }
 
       appendLocalBuildLog(`✓ Browser Emulator ready (${localGit.shortSha || 'HEAD'}). Play Store untouched.`);
       writeLocalBuildStatus({
@@ -1212,7 +1267,7 @@ export async function POST(req: NextRequest) {
         });
       }
       const pullFromGitHub = body.pullFromGitHub !== false;
-      await startAsyncLocalWebBuild(cfg, pullFromGitHub);
+      await startAsyncLocalWebBuild(cfg, pullFromGitHub, req.headers.get('authorization') || undefined);
       return NextResponse.json({
         ok: true,
         started: true,
