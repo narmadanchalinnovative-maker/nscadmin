@@ -447,7 +447,7 @@ export function IconDesignStudio({
     try {
       let fgSrc = '';
       if (spec.fgMode === 'nsc_logo') {
-        fgSrc = 'http://201.18.192.154:3001/icon-previews/default.png';
+        fgSrc = '/icon-previews/default.png';
       } else if (spec.fgMode === 'upload_image' && spec.fgImageDataUrl) {
         fgSrc = spec.fgImageDataUrl;
       } else if (spec.fgMode === 'svg_code' && spec.svgCode.trim()) {

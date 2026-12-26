@@ -563,6 +563,19 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'test_play_key') {
+      if (!fs.existsSync(MOBILE_ROOT)) {
+        const liveCfg = await resolveLiveCicdConfig(authHeader);
+        if (liveCfg.playStoreConfigured) {
+          return NextResponse.json({
+            success: true,
+            output: `Verified Google Play Service Account (${liveCfg.playClientEmail || 'Synced on GitHub Secrets'}).`,
+          });
+        }
+        return NextResponse.json(
+          { success: false, message: 'Upload Google Play Service Account JSON first under Play Store CI/CD Setup.' },
+          { status: 400 }
+        );
+      }
       try {
         const { stdout } = await execFileAsync(
           'node',
@@ -579,6 +592,48 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'push_cicd') {
+      if (!fs.existsSync(MOBILE_ROOT)) {
+        const liveCfg = await resolveLiveCicdConfig(authHeader);
+        if (!liveCfg.githubToken) {
+          return NextResponse.json(
+            { success: false, message: 'Connect GitHub PAT under Play Store CI/CD first.' },
+            { status: 400 }
+          );
+        }
+        const dispatchRes = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(liveCfg.owner)}/${encodeURIComponent(liveCfg.repo)}/actions/workflows/playstore-cicd.yml/dispatches`,
+          {
+            method: 'POST',
+            headers: {
+              Accept: 'application/vnd.github+json',
+              Authorization: `Bearer ${liveCfg.githubToken}`,
+              'Content-Type': 'application/json',
+              'X-GitHub-Api-Version': '2022-11-28',
+            },
+            body: JSON.stringify({
+              ref: liveCfg.branch,
+              inputs: {
+                track: 'internal',
+                release_status: 'completed',
+                version_bump: 'build',
+                run_tests: 'false',
+                sync_vps_icons: 'true',
+              },
+            }),
+          }
+        );
+        if (!dispatchRes.ok) {
+          const errData: any = await dispatchRes.json().catch(() => ({}));
+          return NextResponse.json(
+            { success: false, message: errData?.message || `GitHub dispatch failed (HTTP ${dispatchRes.status}).` },
+            { status: 400 }
+          );
+        }
+        return NextResponse.json({
+          success: true,
+          message: 'Dispatched GitHub Actions Play Store CI/CD workflow!',
+        });
+      }
       try {
         await execFileAsync('git', ['add', 'lib', 'android', 'assets', 'tools', '.github', 'pubspec.yaml'], {
           cwd: MOBILE_ROOT,

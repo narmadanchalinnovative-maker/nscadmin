@@ -29,13 +29,17 @@ import { hasPermission, isFullAdmin, toPortalHref } from '@/lib/rbac';
 
 function resolvePreviewUrl(previewPath?: string) {
   if (!previewPath) return '';
-  if (previewPath.startsWith('http://') || previewPath.startsWith('https://')) {
-    return previewPath;
+  const rewritten = previewPath.replace(
+    /^https?:\/\/(?:201\.18\.192\.154|localhost|127\.0\.0\.1):3001(\/(?:icon-previews|uploads)\/)/i,
+    '$1'
+  );
+  if (rewritten.startsWith('http://') || rewritten.startsWith('https://')) {
+    return rewritten;
   }
-  if (previewPath.startsWith('/icon-previews/') || previewPath.startsWith('/uploads/')) {
-    return `http://201.18.192.154:3001${previewPath}`;
+  if (rewritten.startsWith('/icon-previews/') || rewritten.startsWith('/uploads/')) {
+    return rewritten;
   }
-  return previewPath;
+  return rewritten;
 }
 
 function toPascal(key: string) {
