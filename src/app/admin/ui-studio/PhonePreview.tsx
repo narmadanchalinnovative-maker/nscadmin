@@ -48,6 +48,23 @@ interface PhonePreviewProps {
   onReorderBlock?: (fromIndex: number, toIndex: number) => void;
 }
 
+function resolveStudioMediaUrl(raw?: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const rewritten = s.replace(
+    /https?:\/\/(?:201\.18\.192\.154|localhost|127\.0\.0\.1):3001(\/(?:uploads|icon-previews)\/)/gi,
+    '$1'
+  );
+  return rewritten;
+}
+
+function rewriteHtmlMediaUrls(raw: string): string {
+  return String(raw || '').replace(
+    /https?:\/\/(?:201\.18\.192\.154|localhost|127\.0\.0\.1):3001(\/(?:uploads|icon-previews)\/)/gi,
+    '$1'
+  );
+}
+
 function buildBackgroundStyle(
   screenBg: StudioBackgroundConfig | undefined,
   globalBg: StudioBackgroundConfig | undefined,
@@ -71,10 +88,6 @@ function buildBackgroundStyle(
   }
   if ((effective.type === 'image' || effective.type === 'gif') && effective.imageUrl) {
     return {
-      backgroundImage: `url("${effective.imageUrl}")`,
-      backgroundSize: effective.fit === 'contain' ? 'contain' : effective.fit === 'fill' ? '100% 100%' : 'cover',
-      backgroundPosition: 'center',
-      backgroundRepeat: 'no-repeat',
       backgroundColor: effective.color || fallbackCanvas,
     };
   }
@@ -104,7 +117,8 @@ function buildCardSurfaceStyle(
       merged.gradientEnd || colors.lavenderTile
     })`;
   } else if ((merged.bgType === 'image' || merged.bgType === 'gif') && merged.bgImageUrl) {
-    style.backgroundImage = `url("${merged.bgImageUrl}")`;
+    const resolvedCardBg = resolveStudioMediaUrl(merged.bgImageUrl);
+    style.backgroundImage = `url("${resolvedCardBg}")`;
     style.backgroundSize = 'cover';
     style.backgroundPosition = 'center';
   } else if (merged.bgColor) {
@@ -232,6 +246,7 @@ export function PhonePreview({
   onReorderBlock,
 }: PhonePreviewProps) {
   const [canvasDragOver, setCanvasDragOver] = useState(false);
+  const [bannerImgFailed, setBannerImgFailed] = useState<Record<string, boolean>>({});
 
   const colors = bundle.designSystem.colors;
   const spacing = bundle.designSystem.spacing;
@@ -328,7 +343,7 @@ export function PhonePreview({
         >
           {imgUrl ? (
             <img
-              src={imgUrl}
+              src={resolveStudioMediaUrl(imgUrl)}
               alt={block.content?.caption || block.label}
               className="w-full h-full"
               style={{
@@ -372,8 +387,8 @@ export function PhonePreview({
     }
 
     if (block.type === 'html_block') {
-      const html = String(block.content?.html || '');
-      const css = String(block.content?.css || '');
+      const html = rewriteHtmlMediaUrls(String(block.content?.html || ''));
+      const css = rewriteHtmlMediaUrls(String(block.content?.css || ''));
       const h = Number(block.layout?.height || 120);
       const r = Number(block.layout?.borderRadius ?? radiusPx);
       const srcDoc = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><style>html,body{margin:0;padding:0;background:${
@@ -565,16 +580,26 @@ export function PhonePreview({
 
     let body: React.ReactNode;
     if (ov?.useCustomHtml && (ov.customHtml || '').trim()) {
-      const srcDoc = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;}${
-        ov.customCss || ''
-      }</style></head><body>${ov.customHtml}</body></html>`;
+      const cardHeight =
+        cardKey === 'home_hero_banner'
+          ? 132
+          : cardKey === 'home_top_bar'
+            ? 50
+            : cardKey === 'home_greeting'
+              ? 54
+              : cardKey.startsWith('quick_')
+                ? 78
+                : 88;
+      const safeHtml = rewriteHtmlMediaUrls(ov.customHtml || '');
+      const safeCss = rewriteHtmlMediaUrls(ov.customCss || '');
+      const srcDoc = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;}${safeCss}</style></head><body>${safeHtml}</body></html>`;
       body = (
         <div className="overflow-hidden" style={{ borderRadius: ov.radius ?? radiusPx }}>
           <iframe
             title={cardLabel}
             sandbox="allow-scripts"
             srcDoc={srcDoc}
-            style={{ width: '100%', height: 110, border: 'none', pointerEvents: 'none' }}
+            style={{ width: '100%', height: cardHeight, border: 'none', pointerEvents: 'none' }}
           />
         </div>
       );
@@ -717,12 +742,18 @@ export function PhonePreview({
                       borderWidth: 0,
                     }
               );
+              const resolvedBannerImg = resolveStudioMediaUrl(liveBanner?.imageUrl);
+              const showBannerImg =
+                Boolean(resolvedBannerImg) && !bannerImgFailed[resolvedBannerImg] && !ov?.bgImageUrl;
               return (
                 <div className="overflow-hidden border relative min-h-[112px]" style={cardCss}>
-                  {ov?.bgImageUrl ? null : liveBanner?.imageUrl ? (
+                  {showBannerImg ? (
                     <img
-                      src={liveBanner.imageUrl}
+                      src={resolvedBannerImg}
                       alt={liveBanner.title || 'Banner'}
+                      onError={() =>
+                        setBannerImgFailed((prev) => ({ ...prev, [resolvedBannerImg]: true }))
+                      }
                       className="w-full h-28 object-cover"
                     />
                   ) : (
@@ -1681,6 +1712,25 @@ export function PhonePreview({
           ...canvasStyle,
         }}
       >
+        {/* Animated Image / GIF / SVG Screen Background */}
+        {effectiveBg &&
+          (effectiveBg.type === 'image' || effectiveBg.type === 'gif') &&
+          Boolean(resolveStudioMediaUrl(effectiveBg.imageUrl)) && (
+            <img
+              src={resolveStudioMediaUrl(effectiveBg.imageUrl)}
+              alt="Screen Background"
+              className="absolute inset-0 w-full h-full pointer-events-none z-0"
+              style={{
+                objectFit:
+                  effectiveBg.fit === 'contain'
+                    ? 'contain'
+                    : effectiveBg.fit === 'fill'
+                      ? 'fill'
+                      : 'cover',
+              }}
+            />
+          )}
+
         {/* Background Overlay */}
         {effectiveBg && Number(effectiveBg.overlayOpacity || 0) > 0 && (
           <div
