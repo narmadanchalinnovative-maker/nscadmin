@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth-context';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2, Loader2, ArrowUp, ArrowDown } from 'lucide-react';
 import { ImageUpload } from '@/components/admin/ImageUpload';
+import { RouteSelect } from '@/components/admin/RouteSelect';
 import { bannerService, Banner } from '@/lib/services/banners';
 import { ApiService } from '@/lib/api-service';
 import { normalizeMediaUrl } from '@/lib/media';
@@ -376,14 +377,13 @@ export default function BannersPage() {
                 {linkType === 'custom' && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Custom Route
+                      Select Target Path
                     </label>
-                    <input
-                      type="text"
+                    <RouteSelect
                       value={formData.routeName}
-                      onChange={(e) => setFormData(prev => ({ ...prev, routeName: e.target.value }))}
-                      placeholder="/details or /tests"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900 bg-white"
+                      emptyLabel="-- Choose App Screen / Path --"
+                      onChange={(nextRoute) => setFormData(prev => ({ ...prev, routeName: nextRoute }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900 bg-white text-sm"
                     />
                   </div>
                 )}

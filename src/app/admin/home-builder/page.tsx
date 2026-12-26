@@ -7,6 +7,7 @@ import { ApiService } from '@/lib/api-service';
 import { toast } from 'sonner';
 import { GripVertical, Plus, Trash2, Image as ImageIcon, Save, Smartphone } from 'lucide-react';
 import { ImageUpload } from '@/components/admin/ImageUpload';
+import { RouteSelect } from '@/components/admin/RouteSelect';
 import { normalizeMediaUrl } from '@/lib/media';
 
 type BlockType = 'banner_carousel' | 'learning_cards' | 'quick_access' | 'custom_image' | 'spacer';
@@ -222,13 +223,12 @@ export default function HomeBuilderPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-500 mb-1">Action URL (Route Name or Web URL)</label>
-                      <input
-                        type="text"
+                      <label className="block text-xs font-medium text-gray-500 mb-1">Action URL (Select Path or Web URL)</label>
+                      <RouteSelect
                         value={block.actionUrl || ''}
-                        onChange={(e) => updateBlock(block.id, { actionUrl: e.target.value })}
-                        className="w-full px-3 py-2 border rounded-md text-sm"
-                        placeholder="e.g. /courses or https://..."
+                        emptyLabel="-- Select Target Path --"
+                        onChange={(nextRoute) => updateBlock(block.id, { actionUrl: nextRoute })}
+                        className="w-full px-3 py-2 border rounded-md text-sm bg-white text-gray-900"
                       />
                     </div>
                   </div>

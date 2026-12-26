@@ -65,6 +65,11 @@ import {
   Kanban,
   ListChecks,
   Upload,
+  Palette,
+  Compass,
+  Sliders,
+  Rocket,
+  Eye,
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
@@ -147,6 +152,27 @@ const navSections: NavSection[] = [
   {
     title: 'Portal & Marketing',
     items: [
+      {
+        label: 'App UI Studio',
+        href: '/admin/ui-studio',
+        icon: Palette,
+        permission: 'ui_studio',
+        badge: 'NEW',
+        subItems: [
+          { label: 'Overview', href: '/admin/ui-studio?tab=overview', icon: Activity },
+          { label: 'Visual Editor', href: '/admin/ui-studio?tab=editor', icon: LayoutTemplate },
+          { label: 'Screen Manager (12)', href: '/admin/ui-studio?tab=screens', icon: Smartphone },
+          { label: 'Design System', href: '/admin/ui-studio?tab=design-system', icon: Palette },
+          { label: 'App Icon Manager', href: '/admin/app-ui-studio/design-system/app-icons', icon: Smartphone },
+          { label: 'Navigation', href: '/admin/ui-studio?tab=navigation', icon: Compass },
+          { label: 'Content & Media', href: '/admin/ui-studio?tab=content', icon: ImageIcon },
+          { label: 'Data & Rules', href: '/admin/ui-studio?tab=rules', icon: Sliders },
+          { label: 'Preview & QA', href: '/admin/ui-studio?tab=qa', icon: Eye },
+          { label: 'Releases & Rollback', href: '/admin/ui-studio?tab=releases', icon: Rocket },
+          { label: 'Insights', href: '/admin/ui-studio?tab=insights', icon: TrendingUp },
+          { label: 'Team & Settings', href: '/admin/ui-studio?tab=team', icon: ShieldCheck },
+        ],
+      },
       { label: 'Home Builder', href: '/admin/home-builder', icon: LayoutTemplate, permission: 'home_builder' },
       { label: 'Banners', href: '/admin/banners', icon: ImageIcon, permission: 'banners' },
       { label: 'Coupons', href: '/admin/coupons', icon: Tag, permission: 'coupons' },
@@ -303,6 +329,7 @@ const navSections: NavSection[] = [
       { label: 'Languages & Plugins', href: '/admin/languages', icon: Globe, permission: 'languages', badge: 'NEW' },
       { label: 'Storage Manager', href: '/admin/storage', icon: Database, permission: 'storage' },
       { label: 'Support Info', href: '/admin/support', icon: Headset, permission: 'support' },
+      { label: 'Play Store CI/CD', href: '/admin/play-release', icon: Rocket, permission: 'settings', badge: 'CLOUD' },
       { label: 'Settings', href: '/admin/settings', icon: Settings, permission: 'settings' },
     ],
   },

@@ -47,6 +47,8 @@ next-env.d.ts
 # sensitive config files
 src/google-services.json
 google-services.json
+.play-cicd-config.json
 
 # build artifacts
 tsconfig.tsbuildinfo
+/public/flutter-emulator/

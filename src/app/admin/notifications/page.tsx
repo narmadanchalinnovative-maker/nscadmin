@@ -35,6 +35,7 @@ import {
   ChevronRight,
   Info
 } from 'lucide-react';
+import { RouteSelect } from '@/components/admin/RouteSelect';
 
 interface NotificationItem {
   id: string;
@@ -749,12 +750,11 @@ export default function NotificationsPage() {
                   <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">
                     Target Deep Link Screen
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. /courses or /live-classes"
+                  <RouteSelect
                     value={targetScreen}
-                    onChange={(e) => setTargetScreen(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs text-gray-900 focus:ring-2 focus:ring-blue-500 outline-none"
+                    emptyLabel="-- Default (Notifications Screen) --"
+                    onChange={(nextRoute) => setTargetScreen(nextRoute)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs text-gray-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none"
                   />
                 </div>
               </div>
@@ -1317,11 +1317,11 @@ export default function NotificationsPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1">Deep Link Route</label>
-                <input
-                  type="text"
+                <RouteSelect
                   value={editingTemplate.targetScreen || ''}
-                  onChange={(e) => setEditingTemplate({ ...editingTemplate, targetScreen: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs text-gray-900 font-mono outline-none"
+                  emptyLabel="-- Default (Notifications Screen) --"
+                  onChange={(nextRoute) => setEditingTemplate({ ...editingTemplate, targetScreen: nextRoute })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs text-gray-900 bg-white font-mono outline-none"
                 />
               </div>
 
