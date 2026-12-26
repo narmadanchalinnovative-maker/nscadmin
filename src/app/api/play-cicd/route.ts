@@ -313,6 +313,7 @@ export async function GET(req: NextRequest) {
   const pendingGitChanges = await getMobileGitChanges();
 
   let githubConnected = false;
+  let githubError: string | null = null;
   let githubRepoInfo: any = null;
   let githubSecrets: string[] = [];
   let workflowRuns: any[] = [];
@@ -336,6 +337,8 @@ export async function GET(req: NextRequest) {
         private: repoRes.data.private,
         htmlUrl: repoRes.data.html_url,
       };
+    } else {
+      githubError = String(repoRes.data?.message || `GitHub API HTTP ${repoRes.status}`);
     }
     if (secRes.ok && Array.isArray(secRes.data?.secrets)) {
       githubSecrets = secRes.data.secrets.map((s: any) => String(s.name));
@@ -578,6 +581,8 @@ export async function GET(req: NextRequest) {
     success: true,
     config: {
       configured: Boolean(cfg.githubToken),
+      bridgeAuthError: Boolean(cfg.bridgeAuthError),
+      githubError,
       maskedToken,
       owner: cfg.owner,
       repo: cfg.repo,

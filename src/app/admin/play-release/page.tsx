@@ -82,8 +82,13 @@ export default function PlayReleaseCenterPage() {
       qs.set('includeLogs', '1');
       if (withTracks) qs.set('includeTracks', '1');
       if (runId) qs.set('runId', String(runId));
-      const headers: Record<string, string> = ApiService.token
-        ? { Authorization: `Bearer ${ApiService.token}` }
+      const tok =
+        ApiService.token ||
+        (typeof window !== 'undefined'
+          ? localStorage.getItem('admin_token') || localStorage.getItem('adminToken')
+          : null);
+      const headers: Record<string, string> = tok
+        ? { Authorization: `Bearer ${tok}` }
         : {};
       const res = await fetch(`/api/play-cicd?${qs.toString()}`, { headers, cache: 'no-store' }).then((r) => r.json());
       if (res?.success) {
@@ -117,7 +122,12 @@ export default function PlayReleaseCenterPage() {
     setBusyAction(actionKey);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (ApiService.token) headers['Authorization'] = `Bearer ${ApiService.token}`;
+      const tok =
+        ApiService.token ||
+        (typeof window !== 'undefined'
+          ? localStorage.getItem('admin_token') || localStorage.getItem('adminToken')
+          : null);
+      if (tok) headers['Authorization'] = `Bearer ${tok}`;
       const res = await fetch('/api/play-cicd', {
         method: 'POST',
         headers,
@@ -235,17 +245,29 @@ export default function PlayReleaseCenterPage() {
               <div className="flex items-center gap-2 text-xs text-amber-950">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>
-                  {!data?.config?.githubConnected
-                    ? 'Connect your GitHub Token once in Credentials & Secrets so cloud CI/CD can sync secrets & trigger builds.'
-                    : `${failCount} preflight item(s) need attention before publishing to Play Store.`}
+                  {data?.config?.bridgeAuthError
+                    ? 'Admin session could not unlock saved CI/CD credentials from VPS (session expired or missing). Refresh or re-login to restore your saved GitHub PAT automatically.'
+                    : data?.config?.configured && !data?.config?.githubConnected
+                      ? `Saved GitHub token failed repo check (${data?.config?.githubError || 'check network or token scopes'}).`
+                      : !data?.config?.githubConnected
+                        ? 'Connect your GitHub Token once in Credentials & Secrets so cloud CI/CD can sync secrets & trigger builds.'
+                        : `${failCount} preflight item(s) need attention before publishing to Play Store.`}
                 </span>
               </div>
               <button
                 type="button"
-                onClick={() => setTab(!data?.config?.githubConnected ? 'credentials' : 'doctor')}
+                onClick={() =>
+                  data?.config?.bridgeAuthError
+                    ? loadState(true, selectedRunId)
+                    : setTab(!data?.config?.githubConnected ? 'credentials' : 'doctor')
+                }
                 className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700"
               >
-                {!data?.config?.githubConnected ? 'Connect GitHub PAT' : 'Open Auto-Fix Doctor'}
+                {data?.config?.bridgeAuthError
+                  ? 'Retry Sync'
+                  : !data?.config?.githubConnected
+                    ? 'Connect GitHub PAT'
+                    : 'Open Auto-Fix Doctor'}
               </button>
             </div>
           )}
@@ -438,7 +460,11 @@ export default function PlayReleaseCenterPage() {
 
                   {!data?.config?.githubConnected ? (
                     <div className="p-6 text-center bg-slate-50 rounded-xl text-xs text-slate-500">
-                      Connect your GitHub Token in <b>Credentials &amp; Secrets</b> to view and trigger GitHub Actions runs here.
+                      {data?.config?.bridgeAuthError
+                        ? 'Re-authenticate or click Refresh All to load saved GitHub Actions credentials from VPS.'
+                        : data?.config?.configured
+                          ? `GitHub check failed: ${data?.config?.githubError || 'Verify PAT in Credentials & Secrets.'}`
+                          : <>Connect your GitHub Token in <b>Credentials &amp; Secrets</b> to view and trigger GitHub Actions runs here.</>}
                     </div>
                   ) : (data?.workflowRuns || []).length === 0 ? (
                     <div className="p-6 text-center bg-slate-50 rounded-xl text-xs text-slate-500">

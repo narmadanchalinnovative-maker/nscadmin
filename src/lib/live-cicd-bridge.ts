@@ -9,6 +9,7 @@ export interface LiveCicdConfig {
   playClientEmail?: string;
   hasReleaseKeystore?: boolean;
   playStoreConfigured?: boolean;
+  bridgeAuthError?: boolean;
 }
 
 export const DEFAULT_MOBILE_OWNER = 'Minzor';
@@ -37,28 +38,37 @@ export async function resolveLiveCicdConfig(authHeader?: string): Promise<LiveCi
     } catch {}
   }
 
-  // Cloud / Vercel fallback: load securely stored GitHub PAT & signing meta from VPS backend
+  // Cloud / Vercel fallback: load securely stored GitHub PAT & signing meta from VPS backend (with retry)
   if (authHeader) {
-    try {
-      const res = await fetch(`${VPS_API_ORIGIN}/admin/ui-studio/cicd-bridge`, {
-        headers: { Authorization: authHeader },
-        cache: 'no-store',
-      });
-      if (res.ok) {
-        const d = await res.json();
-        if (d?.success) {
-          return {
-            githubToken: d.githubToken ? String(d.githubToken) : base.githubToken,
-            owner: String(d.owner || base.owner),
-            repo: String(d.repo || base.repo),
-            branch: String(d.branch || base.branch),
-            playClientEmail: d.playClientEmail ? String(d.playClientEmail) : undefined,
-            hasReleaseKeystore: Boolean(d.hasReleaseKeystore),
-            playStoreConfigured: Boolean(d.playStoreConfigured),
-          };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(`${VPS_API_ORIGIN}/admin/ui-studio/cicd-bridge`, {
+          headers: { Authorization: authHeader },
+          cache: 'no-store',
+        });
+        if (res.status === 401 || res.status === 403) {
+          return { ...base, bridgeAuthError: true };
         }
-      }
-    } catch {}
+        if (res.ok) {
+          const d = await res.json();
+          if (d?.success) {
+            return {
+              githubToken: d.githubToken ? String(d.githubToken) : base.githubToken,
+              owner: String(d.owner || base.owner),
+              repo: String(d.repo || base.repo),
+              branch: String(d.branch || base.branch),
+              playClientEmail: d.playClientEmail ? String(d.playClientEmail) : undefined,
+              hasReleaseKeystore: Boolean(d.hasReleaseKeystore),
+              playStoreConfigured: Boolean(d.playStoreConfigured),
+              bridgeAuthError: false,
+            };
+          }
+        }
+      } catch {}
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 350));
+    }
+  } else {
+    base.bridgeAuthError = !base.githubToken;
   }
 
   return base;
