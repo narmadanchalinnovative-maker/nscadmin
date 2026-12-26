@@ -36,6 +36,7 @@ export default function CreatePremiumTestDedicatedPage() {
     validity: '1 Year Validity',
     language: 'Hindi & English',
     isDemoAvailable: true,
+    freeDemoQuestions: '5',
     status: 'active' as 'active' | 'inactive',
   });
 
@@ -95,6 +96,7 @@ export default function CreatePremiumTestDedicatedPage() {
         validity: formData.validity,
         language: formData.language,
         isDemoAvailable: formData.isDemoAvailable,
+        features: { freeDemoQuestions: Number(formData.freeDemoQuestions || 5) },
         status: formData.status,
       };
 
@@ -325,6 +327,25 @@ export default function CreatePremiumTestDedicatedPage() {
               onChange={(e) => setFormData({ ...formData, language: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-gray-300"
             />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Free Demo Limit</label>
+            <select
+              value={formData.freeDemoQuestions}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  freeDemoQuestions: e.target.value,
+                  isDemoAvailable: e.target.value !== '0',
+                })
+              }
+              className="w-full px-3 py-2 rounded-lg border border-gray-300"
+            >
+              <option value="4">4 Free Questions</option>
+              <option value="5">5 Free Questions (Default)</option>
+              <option value="6">6 Free Questions</option>
+              <option value="0">0 Free (Fully Locked)</option>
+            </select>
           </div>
         </div>
 

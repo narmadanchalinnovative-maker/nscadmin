@@ -71,6 +71,7 @@ export default function PremiumTestsManagerPage() {
     validity: '1 Year Validity',
     language: 'Hindi & English',
     isDemoAvailable: true,
+    freeDemoQuestions: '5',
     status: 'active' as 'active' | 'inactive',
   });
 
@@ -151,6 +152,7 @@ export default function PremiumTestsManagerPage() {
       validity: '1 Year Validity',
       language: 'Hindi & English',
       isDemoAvailable: true,
+      freeDemoQuestions: '5',
       status: 'active',
     });
     setShowFormModal(true);
@@ -176,6 +178,7 @@ export default function PremiumTestsManagerPage() {
       validity: test.validity || '1 Year Validity',
       language: test.language || 'Hindi & English',
       isDemoAvailable: test.isDemoAvailable ?? true,
+      freeDemoQuestions: String((test as any)?.features?.freeDemoQuestions ?? '5'),
       status: (test.status as any) || 'active',
     });
     setShowFormModal(true);
@@ -221,6 +224,10 @@ export default function PremiumTestsManagerPage() {
         validity: formData.validity,
         language: formData.language,
         isDemoAvailable: formData.isDemoAvailable,
+        features: {
+          ...((editingTest as any)?.features || {}),
+          freeDemoQuestions: Number(formData.freeDemoQuestions || 5),
+        },
         status: formData.status,
       };
 
@@ -852,14 +859,23 @@ export default function PremiumTestsManagerPage() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-gray-700 mb-1">Free Demo Test?</label>
+                  <label className="block font-semibold text-gray-700 mb-1">Free Demo Limit</label>
                   <select
-                    value={formData.isDemoAvailable ? 'yes' : 'no'}
-                    onChange={(e) => setFormData({ ...formData, isDemoAvailable: e.target.value === 'yes' })}
+                    value={formData.freeDemoQuestions}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFormData({
+                        ...formData,
+                        freeDemoQuestions: val,
+                        isDemoAvailable: val !== '0',
+                      });
+                    }}
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
                   >
-                    <option value="yes">Yes (Allow 1 Free Demo)</option>
-                    <option value="no">No Demo (Paid Only)</option>
+                    <option value="4">4 Free Questions (Demo)</option>
+                    <option value="5">5 Free Questions (Recommended)</option>
+                    <option value="6">6 Free Questions (Demo)</option>
+                    <option value="0">0 Free (Fully Locked)</option>
                   </select>
                 </div>
 
