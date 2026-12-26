@@ -83,9 +83,12 @@ function AppIconBuildsContent() {
 
   const fetchAll = useCallback(async () => {
     try {
+      const authHeaders: Record<string, string> = ApiService.token
+        ? { Authorization: `Bearer ${ApiService.token}` }
+        : {};
       const [iconsRes, buildRes] = await Promise.all([
         ApiService.get('/v1/admin/app-icons'),
-        fetch('/api/icon-builds').then((r) => r.json()),
+        fetch('/api/icon-builds', { headers: authHeaders, cache: 'no-store' }).then((r) => r.json()),
       ]);
       if (iconsRes?.success) {
         const list = iconsRes.icons || [];
@@ -122,7 +125,10 @@ function AppIconBuildsContent() {
     if (job?.status !== 'running') return;
     const timer = setInterval(async () => {
       try {
-        const res = await fetch('/api/icon-builds').then((r) => r.json());
+        const headers: Record<string, string> = ApiService.token
+          ? { Authorization: `Bearer ${ApiService.token}` }
+          : {};
+        const res = await fetch('/api/icon-builds', { headers, cache: 'no-store' }).then((r) => r.json());
         if (res?.success) {
           setEnvInfo(res.env);
           setJob(res.job);
@@ -171,8 +177,8 @@ function AppIconBuildsContent() {
       }).then((r) => r.json());
 
       if (res?.success) {
-        setJob(res.job);
-        toast.success('App Build started! Tracking live progress below.');
+        if (res.job) setJob(res.job);
+        toast.success(res.message || 'App Build started! Tracking live progress below.');
       } else {
         toast.error(res?.message || 'Failed to start build');
       }
@@ -188,9 +194,11 @@ function AppIconBuildsContent() {
     }
     setInstallingAdb(true);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (ApiService.token) headers['Authorization'] = `Bearer ${ApiService.token}`;
       const res = await fetch('/api/icon-builds', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action: 'install_adb', deviceId: installDeviceId }),
       }).then((r) => r.json());
       if (res?.success) {
@@ -208,9 +216,11 @@ function AppIconBuildsContent() {
     setSavingPlayKey(true);
     try {
       const text = await file.text();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (ApiService.token) headers['Authorization'] = `Bearer ${ApiService.token}`;
       const res = await fetch('/api/icon-builds', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action: 'save_play_key', serviceAccountJson: text }),
       }).then((r) => r.json());
       if (res?.success) {
@@ -227,9 +237,11 @@ function AppIconBuildsContent() {
   const handleTestPlayConnection = async () => {
     setTestingPlayKey(true);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (ApiService.token) headers['Authorization'] = `Bearer ${ApiService.token}`;
       const res = await fetch('/api/icon-builds', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action: 'test_play_key' }),
       }).then((r) => r.json());
       if (res?.success) {
@@ -245,9 +257,11 @@ function AppIconBuildsContent() {
   const handlePushToGitHubCicd = async () => {
     setPushingCicd(true);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (ApiService.token) headers['Authorization'] = `Bearer ${ApiService.token}`;
       const res = await fetch('/api/icon-builds', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action: 'push_cicd' }),
       }).then((r) => r.json());
       if (res?.success) {

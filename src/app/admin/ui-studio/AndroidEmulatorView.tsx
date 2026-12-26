@@ -39,6 +39,7 @@ import {
   Save,
   Wrench,
 } from 'lucide-react';
+import { ApiService } from '@/lib/api-service';
 import { StudioBundle } from './types';
 
 export interface StudioEmulatorSelection {
@@ -360,7 +361,10 @@ export function AndroidEmulatorView({
         if (withLogs) qs.set('includeLogs', '1');
         const targetRun = runIdOverride !== undefined ? runIdOverride : selectedRunId;
         if (targetRun) qs.set('runId', String(targetRun));
-        const res = await fetch(`/api/emulator?${qs.toString()}`, { cache: 'no-store' });
+        const headers: Record<string, string> = ApiService.token
+          ? { Authorization: `Bearer ${ApiService.token}` }
+          : {};
+        const res = await fetch(`/api/emulator?${qs.toString()}`, { headers, cache: 'no-store' });
         const data: EmulatorApiState = await res.json();
         if (data?.ok) {
           setStatus(data);
@@ -544,9 +548,11 @@ export function AndroidEmulatorView({
     setBusyAction(action);
     setActionMsg(null);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (ApiService.token) headers['Authorization'] = `Bearer ${ApiService.token}`;
       const res = await fetch('/api/emulator', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action, ...extra }),
       });
       const data = await res.json();
@@ -578,9 +584,11 @@ export function AndroidEmulatorView({
     const rect = e.currentTarget.getBoundingClientRect();
     const fx = (e.clientX - rect.left) / rect.width;
     const fy = (e.clientY - rect.top) / rect.height;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (ApiService.token) headers['Authorization'] = `Bearer ${ApiService.token}`;
     await fetch('/api/emulator', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ action: 'adb_input', serial: resolvedSerial, type: 'tap', fx, fy }),
     }).catch(() => {});
     setTimeout(() => setApkStreamTick((t) => t + 1), 350);
@@ -588,9 +596,11 @@ export function AndroidEmulatorView({
 
   const sendAdbNav = async (type: 'key' | 'swipe', payload: Record<string, any>) => {
     if (!resolvedSerial) return;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (ApiService.token) headers['Authorization'] = `Bearer ${ApiService.token}`;
     await fetch('/api/emulator', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ action: 'adb_input', serial: resolvedSerial, type, ...payload }),
     }).catch(() => {});
     setTimeout(() => setApkStreamTick((t) => t + 1), 400);

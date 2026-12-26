@@ -51,6 +51,14 @@ const nextConfig: NextConfig = {
         destination: 'http://201.18.192.154:3001/uploads/:path*',
       },
       {
+        source: '/flutter-emulator',
+        destination: 'http://201.18.192.154:3001/flutter-emulator/index.html',
+      },
+      {
+        source: '/flutter-emulator/:path*',
+        destination: 'http://201.18.192.154:3001/flutter-emulator/:path*',
+      },
+      {
         source: '/socket.io/:path*',
         destination: 'http://201.18.192.154:3001/socket.io/:path*',
       },

@@ -4,13 +4,18 @@ import fs from 'fs';
 import path from 'path';
 import { promisify } from 'util';
 import sodium from 'libsodium-wrappers';
+import {
+  resolveLiveCicdConfig,
+  saveLiveCicdConfig,
+  fetchRemoteMobileRepoSnapshot,
+} from '@/lib/live-cicd-bridge';
 
 const execFileAsync = promisify(execFile);
 
 const MOBILE_ROOT =
   process.env.MOBILE_PROJECT_DIR ||
   '/home/adarsh-kumar/Documents/GitHub/narmadanchalsmartclassess';
-const CONFIG_PATH = path.join(process.cwd(), '.play-cicd-config.json');
+const CONFIG_PATH = path.join(/* turbopackIgnore: true */ process.cwd(), '.play-cicd-config.json');
 const DEFAULT_OWNER = 'Minzor';
 const DEFAULT_REPO = 'narmadanchalsmartclassess';
 const DEFAULT_BRANCH = 'main';
@@ -300,9 +305,10 @@ export async function GET(req: NextRequest) {
   const includeTracks = searchParams.get('includeTracks') === '1';
   const includeLogs = searchParams.get('includeLogs') === '1';
   const jobsForRunId = searchParams.get('runId');
+  const authHeader = req.headers.get('authorization') || '';
 
-  const cfg = readCicdConfig();
-  const pubspec = readPubspecMeta();
+  const cfg = await resolveLiveCicdConfig(authHeader);
+  let pubspec = readPubspecMeta();
   const localMeta = readLocalSecretsStatus();
   const pendingGitChanges = await getMobileGitChanges();
 
@@ -438,6 +444,39 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  if (!fs.existsSync(MOBILE_ROOT)) {
+    const remote = await fetchRemoteMobileRepoSnapshot(cfg);
+    if (remote.pubspec.exists) {
+      pubspec = {
+        exists: false,
+        versionName: remote.pubspec.versionName,
+        buildNumber: remote.pubspec.buildNumber,
+      };
+    }
+    localMeta.hasWorkflowFile = remote.hasWorkflowFile;
+    if (remote.catalogue) {
+      localMeta.catalogueBuildNumber = Number(remote.catalogue.buildNumber || pubspec.buildNumber);
+      localMeta.bundledIconsCount = Array.isArray(remote.catalogue.bundledIcons)
+        ? remote.catalogue.bundledIcons.length
+        : 0;
+    }
+  }
+  if (!localMeta.hasReleaseKeystore) {
+    localMeta.hasReleaseKeystore = Boolean(
+      cfg.hasReleaseKeystore ||
+        (githubSecrets.includes('ANDROID_KEYSTORE_BASE64') &&
+          githubSecrets.includes('ANDROID_KEY_PROPERTIES'))
+    );
+  }
+  if (!localMeta.playStoreConfigured) {
+    localMeta.playStoreConfigured = Boolean(
+      cfg.playStoreConfigured || githubSecrets.includes('PLAY_STORE_SERVICE_ACCOUNT_JSON')
+    );
+  }
+  if (!localMeta.playClientEmail && localMeta.playStoreConfigured) {
+    localMeta.playClientEmail = cfg.playClientEmail || 'Synced in GitHub Secrets';
+  }
+
   const requiredSecrets = [
     'ANDROID_KEYSTORE_BASE64',
     'ANDROID_KEY_PROPERTIES',
@@ -568,7 +607,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const action = String(body?.action || '');
     const authHeader = req.headers.get('authorization') || '';
-    const cfg = readCicdConfig();
+    const cfg = await resolveLiveCicdConfig(authHeader);
 
     if (action === 'save_github_config') {
       const nextCfg: CicdConfig = {
@@ -587,7 +626,7 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      writeCicdConfig(nextCfg);
+      await saveLiveCicdConfig({ ...cfg, ...nextCfg }, authHeader);
       return NextResponse.json({ success: true, fullName: check.data.full_name });
     }
 
@@ -605,10 +644,16 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      fs.writeFileSync(
-        path.join(MOBILE_ROOT, 'android/play-store-key.json'),
-        JSON.stringify(parsed, null, 2),
-        { mode: 0o600 }
+      if (fs.existsSync(path.join(MOBILE_ROOT, 'android'))) {
+        fs.writeFileSync(
+          path.join(MOBILE_ROOT, 'android/play-store-key.json'),
+          JSON.stringify(parsed, null, 2),
+          { mode: 0o600 }
+        );
+      }
+      await saveLiveCicdConfig(
+        { ...cfg, playClientEmail: parsed.client_email, playStoreConfigured: true },
+        authHeader
       );
       return NextResponse.json({ success: true, clientEmail: parsed.client_email });
     }

@@ -82,7 +82,10 @@ export default function PlayReleaseCenterPage() {
       qs.set('includeLogs', '1');
       if (withTracks) qs.set('includeTracks', '1');
       if (runId) qs.set('runId', String(runId));
-      const res = await fetch(`/api/play-cicd?${qs.toString()}`, { cache: 'no-store' }).then((r) => r.json());
+      const headers: Record<string, string> = ApiService.token
+        ? { Authorization: `Bearer ${ApiService.token}` }
+        : {};
+      const res = await fetch(`/api/play-cicd?${qs.toString()}`, { headers, cache: 'no-store' }).then((r) => r.json());
       if (res?.success) {
         setData(res);
         setGhOwner(res.config?.owner || 'Minzor');

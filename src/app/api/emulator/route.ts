@@ -3,6 +3,11 @@ import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import fs from 'fs';
 import path from 'path';
+import {
+  resolveLiveCicdConfig,
+  fetchRemoteMobileRepoSnapshot,
+  VPS_API_ORIGIN,
+} from '@/lib/live-cicd-bridge';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +24,7 @@ const ANDROID_SDK_ROOT =
 const EMULATOR_BIN = path.join(ANDROID_SDK_ROOT, 'emulator', 'emulator');
 const ANDROID_PACKAGE_ID = 'in.narmadanchal.smartclasses.pro';
 
-const CONFIG_PATH = path.join(process.cwd(), '.play-cicd-config.json');
+const CONFIG_PATH = path.join(/* turbopackIgnore: true */ process.cwd(), '.play-cicd-config.json');
 const DEFAULT_OWNER = 'Minzor';
 const DEFAULT_REPO = 'narmadanchalsmartclassess';
 const DEFAULT_BRANCH = 'main';
@@ -312,11 +317,11 @@ async function getLocalGitInfo() {
   }
 }
 
-function getLocalEmulatorMeta() {
+async function getLocalEmulatorMeta() {
   const dir = getEmulatorDir();
   const indexHtml = path.join(dir, 'index.html');
   const metaPath = path.join(dir, 'emulator-meta.json');
-  const ready = fs.existsSync(indexHtml);
+  let ready = fs.existsSync(indexHtml);
   let meta: any = null;
   if (fs.existsSync(metaPath)) {
     try {
@@ -330,6 +335,19 @@ function getLocalEmulatorMeta() {
         builtAt: stat.mtime.toISOString(),
         source: 'local-build',
       };
+    } catch {}
+  }
+  if (!ready) {
+    try {
+      const vpsBase = VPS_API_ORIGIN.replace(/\/api\/?$/, '');
+      const metaRes = await fetch(`${vpsBase}/flutter-emulator/emulator-meta.json`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3500),
+      });
+      if (metaRes.ok) {
+        meta = await metaRes.json();
+        ready = true;
+      }
     } catch {}
   }
   const apkDebugPath = path.join(MOBILE_ROOT, 'build/app/outputs/flutter-apk/app-debug.apk');
@@ -757,13 +775,20 @@ export async function GET(req: NextRequest) {
   const requestedRunId = searchParams.get('runId');
   const includeLogs = searchParams.get('includeLogs') === '1';
 
-  const cfg = readGitHubCfg();
-  const pubspec = readPubspecVersion();
-  const [localGit, androidEnv] = await Promise.all([
+  const cfg = await resolveLiveCicdConfig(req.headers.get('authorization') || '');
+  let pubspec = readPubspecVersion();
+  if (!fs.existsSync(MOBILE_ROOT)) {
+    const remote = await fetchRemoteMobileRepoSnapshot(cfg);
+    pubspec = {
+      versionName: remote.pubspec.versionName,
+      buildNumber: remote.pubspec.buildNumber,
+    };
+  }
+  const [localGit, androidEnv, emulator] = await Promise.all([
     getLocalGitInfo(),
     listAdbDevicesAndAvds(),
+    getLocalEmulatorMeta(),
   ]);
-  const emulator = getLocalEmulatorMeta();
   const localBuild = {
     ...readLocalBuildStatus(),
     logLines: readLocalBuildLogTail(160),
@@ -945,7 +970,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || '');
-    const cfg = readGitHubCfg();
+    const cfg = await resolveLiveCicdConfig(req.headers.get('authorization') || '');
 
     // Explicit hard block: Play Store actions must NEVER run from Emulator API
     if (action.toLowerCase().includes('play')) {

@@ -3,6 +3,11 @@ import { execFile, spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { promisify } from 'util';
+import {
+  resolveLiveCicdConfig,
+  saveLiveCicdConfig,
+  fetchRemoteMobileRepoSnapshot,
+} from '@/lib/live-cicd-bridge';
 
 const execFileAsync = promisify(execFile);
 
@@ -429,19 +434,76 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const pubspec = readPubspecMeta();
-  const catalogue = readCatalogue();
-  const playMeta = readSigningAndPlayStatus();
+  const authHeader = req.headers.get('authorization') || '';
+  const cfg = await resolveLiveCicdConfig(authHeader);
+  let pubspec = readPubspecMeta();
+  let catalogue = readCatalogue();
+  let playMeta = readSigningAndPlayStatus();
+  let githubSecrets: string[] = [];
+
+  if (!pubspec.exists) {
+    const remote = await fetchRemoteMobileRepoSnapshot(cfg);
+    if (remote.pubspec.exists) {
+      pubspec = {
+        exists: false,
+        versionName: remote.pubspec.versionName,
+        buildNumber: remote.pubspec.buildNumber,
+      };
+    }
+    if (remote.catalogue) {
+      catalogue = remote.catalogue;
+    }
+    if (cfg.githubToken) {
+      try {
+        const secRes = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/actions/secrets`,
+          {
+            headers: {
+              Accept: 'application/vnd.github+json',
+              Authorization: `Bearer ${cfg.githubToken}`,
+              'X-GitHub-Api-Version': '2022-11-28',
+            },
+            cache: 'no-store',
+          }
+        );
+        if (secRes.ok) {
+          const secData: any = await secRes.json();
+          githubSecrets = (secData?.secrets || []).map((s: any) => String(s.name));
+        }
+      } catch {}
+    }
+    playMeta = {
+      ...playMeta,
+      hasReleaseKeystore: Boolean(
+        playMeta.hasReleaseKeystore ||
+          cfg.hasReleaseKeystore ||
+          (githubSecrets.includes('ANDROID_KEYSTORE_BASE64') &&
+            githubSecrets.includes('ANDROID_KEY_PROPERTIES'))
+      ),
+      playStoreConfigured: Boolean(
+        playMeta.playStoreConfigured ||
+          cfg.playStoreConfigured ||
+          githubSecrets.includes('PLAY_STORE_SERVICE_ACCOUNT_JSON')
+      ),
+      playClientEmail:
+        playMeta.playClientEmail ||
+        cfg.playClientEmail ||
+        (githubSecrets.includes('PLAY_STORE_SERVICE_ACCOUNT_JSON') ? 'Synced in GitHub Secrets' : ''),
+    };
+  }
+
   const [flutterAvailable, adbDevices] = await Promise.all([
-    checkBinary('flutter', ['--version']),
-    listAdbDevices(),
+    pubspec.exists ? checkBinary('flutter', ['--version']) : Promise.resolve(false),
+    pubspec.exists ? listAdbDevices() : Promise.resolve([]),
   ]);
 
   return NextResponse.json({
     success: true,
     env: {
-      workspaceRoot: MOBILE_ROOT,
+      workspaceRoot: pubspec.exists ? MOBILE_ROOT : `github.com/${cfg.owner}/${cfg.repo} (${cfg.branch})`,
       workspaceExists: pubspec.exists,
+      cloudMode: !pubspec.exists,
+      githubActionsConnected: Boolean(cfg.githubToken),
       flutterAvailable,
       adbDevices,
       versionName: pubspec.versionName,
@@ -449,7 +511,7 @@ export async function GET(req: NextRequest) {
       nextBuildNumber: pubspec.buildNumber + 1,
       applicationId: catalogue?.applicationId || 'in.narmadanchal.smartclasses.pro',
       bundledIcons: catalogue?.bundledIcons || [],
-      githubActionsUrl: 'https://github.com/Minzor/narmadanchalsmartclassess/actions',
+      githubActionsUrl: `https://github.com/${cfg.owner}/${cfg.repo}/actions`,
       ...playMeta,
     },
     job: g.__nscBuildJob,
@@ -484,8 +546,15 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const keyPath = path.join(MOBILE_ROOT, 'android/play-store-key.json');
-      fs.writeFileSync(keyPath, JSON.stringify(parsed, null, 2), { mode: 0o600 });
+      if (fs.existsSync(path.join(MOBILE_ROOT, 'android'))) {
+        const keyPath = path.join(MOBILE_ROOT, 'android/play-store-key.json');
+        fs.writeFileSync(keyPath, JSON.stringify(parsed, null, 2), { mode: 0o600 });
+      }
+      const liveCfg = await resolveLiveCicdConfig(authHeader);
+      await saveLiveCicdConfig(
+        { ...liveCfg, playClientEmail: String(parsed.client_email), playStoreConfigured: true },
+        authHeader
+      );
       return NextResponse.json({
         success: true,
         clientEmail: String(parsed.client_email),
@@ -602,15 +671,20 @@ export async function POST(req: NextRequest) {
     const bumpBuildNumber = body?.bumpBuildNumber !== false;
     const installDeviceId = String(body?.installDeviceId || '').trim();
 
+    const pubspec = readPubspecMeta();
+    const cfg = await resolveLiveCicdConfig(authHeader);
+
     if (publishToPlayStore) {
       const playMeta = readSigningAndPlayStatus();
-      if (!playMeta.hasReleaseKeystore) {
+      const hasKs = playMeta.hasReleaseKeystore || (!pubspec.exists && cfg.hasReleaseKeystore);
+      const hasPk = playMeta.playStoreConfigured || (!pubspec.exists && cfg.playStoreConfigured);
+      if (!hasKs) {
         return NextResponse.json(
           { success: false, message: 'Missing android/key.properties or upload-keystore.jks.' },
           { status: 400 }
         );
       }
-      if (!playMeta.playStoreConfigured) {
+      if (!hasPk) {
         return NextResponse.json(
           {
             success: false,
@@ -621,7 +695,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (installDeviceId) {
+    if (installDeviceId && pubspec.exists) {
       const devices = await listAdbDevices();
       if (!devices.some((d) => d.id === installDeviceId)) {
         return NextResponse.json(
@@ -631,12 +705,50 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const pubspec = readPubspecMeta();
     if (!pubspec.exists) {
+      if (publishToPlayStore && cfg.githubToken) {
+        const dispatchRes = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/actions/workflows/playstore-cicd.yml/dispatches`,
+          {
+            method: 'POST',
+            headers: {
+              Accept: 'application/vnd.github+json',
+              Authorization: `Bearer ${cfg.githubToken}`,
+              'Content-Type': 'application/json',
+              'X-GitHub-Api-Version': '2022-11-28',
+            },
+            body: JSON.stringify({
+              ref: cfg.branch,
+              inputs: {
+                track: playTrack,
+                release_status: playStatus,
+                version_bump: bumpBuildNumber ? 'build' : 'none',
+                run_tests: 'false',
+                sync_vps_icons: 'true',
+              },
+            }),
+          }
+        );
+        if (!dispatchRes.ok) {
+          const errData: any = await dispatchRes.json().catch(() => ({}));
+          return NextResponse.json(
+            {
+              success: false,
+              message: errData?.message || `GitHub Actions dispatch failed (HTTP ${dispatchRes.status}).`,
+            },
+            { status: 400 }
+          );
+        }
+        return NextResponse.json({
+          success: true,
+          cloudTriggered: true,
+          message: `Dispatched Play Store Release (${playTrack}) to GitHub Actions!`,
+        });
+      }
       return NextResponse.json(
         {
           success: false,
-          message: `Flutter workspace not found at ${MOBILE_ROOT}. Use GitHub Actions CI instead.`,
+          message: `Live Cloud admin does not have a local Android SDK/ADB environment. Use "Auto-Publish to Google Play Store" via GitHub Actions CI, or run Debug APK builds locally.`,
         },
         { status: 400 }
       );
